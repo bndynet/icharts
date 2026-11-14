@@ -29,7 +29,7 @@ export interface XYData {
  * visual remains correct when the two series cross.
  */
 export interface XYBandOptions {
-  /** Names of the two series whose values define the band boundaries. */
+  /** Names of the two series on the same Y axis that define the band boundaries. */
   between: [string, string];
   /** Optional fill color. Defaults to the perceptual midpoint of both series colors. */
   color?: string;

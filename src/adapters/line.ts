@@ -58,7 +58,7 @@ export function resolveLineOptions(
   const yAxisCount = getYAxisCount(data, options);
   const colors = resolveColors(seriesNames, options);
   const lineSeries = buildLineSeries(data, options, xAxisType, false);
-  const bandSeries = isSpark ? [] : buildBandSeries(data, options, colors);
+  const bandSeries = isSpark ? [] : buildBandSeries(data, options, colors, xAxisType);
   if (bandSeries.length > 0) raisePrimarySeriesAboveBands(lineSeries);
 
   const eOption: Record<string, unknown> = {
@@ -212,7 +212,7 @@ function resolveLineRaceOptions(
       };
     }
   }
-  const bandSeries = buildBandSeries(data, options, colors);
+  const bandSeries = buildBandSeries(data, options, colors, xAxisType);
   if (bandSeries.length > 0) raisePrimarySeriesAboveBands(series);
 
   const eOption: Record<string, unknown> = {
@@ -253,7 +253,7 @@ export function resolveAreaOptions(
   const yAxisCount = getYAxisCount(data, options);
   const colors = resolveColors(seriesNames, options);
   const lineSeries = buildLineSeries(data, options, xAxisType, true);
-  const bandSeries = isSpark ? [] : buildBandSeries(data, options, colors);
+  const bandSeries = isSpark ? [] : buildBandSeries(data, options, colors, xAxisType);
   if (bandSeries.length > 0) raisePrimarySeriesAboveBands(lineSeries);
 
   const eOption: Record<string, unknown> = {
@@ -328,9 +328,11 @@ function buildBandSeries(
   data: LineData,
   options: LineChartOptions | AreaChartOptions,
   colors: ReadonlyArray<string>,
+  xAxisType: AxisType,
 ): Record<string, unknown>[] {
   if (!options.bands || options.bands.length === 0) return [];
 
+  const xValues = xAxisType === 'time' ? data.categories.map(normalizeTimeValue) : data.categories;
   const seriesByName = new Map(data.series.map((series) => [series.name, series]));
   const colorByName = new Map(data.series.map((series, index) => [series.name, colors[index]]));
   const output: Record<string, unknown>[] = [];
@@ -340,6 +342,8 @@ function buildBandSeries(
     const first = seriesByName.get(firstName);
     const second = seriesByName.get(secondName);
     if (!first || !second) return;
+    const yAxisIndex = getSeriesOpts(firstName, options).yAxisIndex ?? 0;
+    if (yAxisIndex !== (getSeriesOpts(secondName, options).yAxisIndex ?? 0)) return;
 
     const segments: BandSegment[] = [];
     let current: BandSegment = { upper: [], lower: [] };
@@ -352,7 +356,7 @@ function buildBandSeries(
     for (let i = 0; i < data.categories.length; i++) {
       const firstValue = first.data[i];
       const secondValue = second.data[i];
-      const x = data.categories[i];
+      const x = xAxisType === 'category' ? i : xValues[i];
 
       if (!Number.isFinite(firstValue) || !Number.isFinite(secondValue)) {
         commitSegment();
@@ -404,8 +408,13 @@ function buildBandSeries(
       id: `__icharts_band_${bandIndex}`,
       name: `__icharts_band_${bandIndex}`,
       coordinateSystem: 'cartesian2d',
+      yAxisIndex,
+      // These values identify polygons. Their vertices use the same axes as
+      // the boundary lines and are clipped to the plot after zooming.
+      encode: { x: -1, y: -1 },
       data: segments.map((_, index) => index),
       renderItem,
+      clip: true,
       silent: true,
       legendHoverLink: false,
       tooltip: { show: false },
