@@ -56,9 +56,9 @@ createChart(el, type, data, options)
         ▼
   new IChart(...)                  ── constructor
         │  echarts.init(container, theme)
-        │  chartRegistry.add(this)
         ├──► _apply()                       (initial render)
-        └──► installSentinel(...)           (auto-dispose on DOM detach)
+        ├──► setStatus(), installSentinel(), _syncAutoResize()
+        └──► chartRegistry.add(this)        (only after setup succeeds)
 
   chart.update(data?, options?)    ── adapter.mergeData? folds data
         └──► _apply({ observedFrameMs, maxRaceGridRight })
@@ -81,6 +81,10 @@ createChart(el, type, data, options)
         ├── chartRegistry.delete(this)
         └── ecInstance.dispose()
 ```
+
+If setup throws, construction releases the resources it acquired and
+propagates the original error. The failed chart never joins the global
+registry, so later theme changes can still reach other charts.
 
 ### Theme precedence
 

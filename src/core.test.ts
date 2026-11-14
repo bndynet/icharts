@@ -16,6 +16,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('echarts', () => ({
   use: vi.fn(),
+  getInstanceByDom: vi.fn(() => undefined),
   init: vi.fn(() => ({
     setOption: vi.fn(),
     clear: vi.fn(),
@@ -38,6 +39,8 @@ vi.mock('@echarts-x/custom-word-cloud', () => ({
 }));
 
 import { IChart } from './core.js';
+import { createChart } from './api.js';
+import { chartRegistry } from './registry.js';
 import { registerAdapter, type RenderContext } from './adapters/index.js';
 import { buildLegend } from './adapters/common/index.js';
 import { configure, resetConfiguration } from './config.js';
@@ -71,6 +74,80 @@ afterEach(() => {
 function fakeContainer(): HTMLElement {
   return {} as HTMLElement;
 }
+
+describe('IChart engine — construction rollback', () => {
+  it('disposes a failed instance and lets the next chart respond to theme changes', () => {
+    switchTheme('light');
+    const registrySize = chartRegistry.size;
+    const init = vi.mocked(echarts.init);
+    expect(() => createChart(fakeContainer(), 'unsupported-chart-stub', stubData))
+      .toThrow('Unsupported chart type');
+    expect(init.mock.results[init.mock.results.length - 1].value.dispose).toHaveBeenCalledOnce();
+    expect(chartRegistry.size).toBe(registrySize);
+
+    const validChart = createChart(fakeContainer(), 'observed-stub', stubData);
+    try {
+      expect(() => switchTheme('dark')).not.toThrow();
+      expect(validChart.getEChartsInstance().setTheme).toHaveBeenCalledWith('dark');
+    } finally {
+      validChart.dispose();
+      switchTheme('light');
+    }
+  });
+
+  it('detaches the failed chart handlers without disposing an existing instance on the same container', () => {
+    const container = fakeContainer();
+    const previous = createChart(container, 'observed-stub', stubData);
+    const instance = previous.getEChartsInstance();
+    const initError = new Error('onInit failure');
+    registerAdapter('failed-shared-init-stub', {
+      validate: () => true,
+      resolve: () => ({
+        option: { series: [] },
+        onInit: () => { throw initError; },
+      }),
+    });
+    vi.mocked(echarts.getInstanceByDom).mockReturnValueOnce(instance);
+    vi.mocked(echarts.init).mockReturnValueOnce(instance);
+
+    try {
+      expect(() => createChart(container, 'failed-shared-init-stub', stubData, {
+        events: { onClick: vi.fn() },
+      })).toThrow(initError);
+      const [event, handler] = vi.mocked(instance.on).mock.calls[0];
+      expect(event).toBe('click');
+      expect(instance.off).toHaveBeenCalledExactlyOnceWith('click', handler);
+      expect(instance.dispose).not.toHaveBeenCalled();
+      expect(chartRegistry.has(previous)).toBe(true);
+    } finally {
+      previous.dispose();
+    }
+  });
+
+  it('applies a theme switched by an initialization hook and cleans up each pass', () => {
+    switchTheme('light');
+    const cleanup = vi.fn();
+    const onInit = vi.fn(() => cleanup).mockImplementationOnce(() => {
+      switchTheme('dark');
+      return cleanup;
+    });
+    registerAdapter('init-switching-theme-stub', {
+      validate: () => true,
+      resolve: () => ({ option: { series: [] }, onInit }),
+    });
+
+    const chart = createChart(fakeContainer(), 'init-switching-theme-stub', stubData);
+    try {
+      expect(chart.getTheme().name).toBe('dark');
+      expect(onInit).toHaveBeenCalledTimes(2);
+      expect(cleanup).toHaveBeenCalledOnce();
+    } finally {
+      chart.dispose();
+      switchTheme('light');
+    }
+    expect(cleanup).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('IChart engine — RenderContext threading', () => {
   // Note on assertion shape: `_apply` always carries `inShadowDom`
@@ -851,6 +928,22 @@ describe('IChart engine — consistentColors dispose-release recycle', () => {
 
     a.dispose();
     b.dispose();
+  });
+
+  it('recycles a palette slot claimed during a failed initial render', () => {
+    registerAdapter('failed-color-lease-stub', {
+      validate: () => true,
+      resolve: (_data, options) => {
+        resolveColors(['failed-lease'], options);
+        throw new Error('initial resolve failure');
+      },
+    });
+    expect(() => createChart(fakeContainer(), 'failed-color-lease-stub', stubData))
+      .toThrow('initial resolve failure');
+
+    const chart = chartWith(['healthy-lease']);
+    expect(captured[0]).toEqual(['#3b82f6']);
+    chart.dispose();
   });
 });
 

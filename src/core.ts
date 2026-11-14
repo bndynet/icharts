@@ -51,7 +51,7 @@ export class IChart implements IChartInstance {
   private _options: AnyChartOptions;
   private _container: HTMLElement;
   private _legendSelection: LegendSelectionController;
-  private _statusOverlay!: ChartStatusOverlay;
+  private _statusOverlay: ChartStatusOverlay;
   private _activeTheme: string;
   /**
    * Theme this chart pins for itself (`options.theme` at construction,
@@ -200,21 +200,43 @@ export class IChart implements IChartInstance {
     this._inShadowDom =
       typeof ShadowRoot !== 'undefined' &&
       container.getRootNode() instanceof ShadowRoot;
-    this.ecInstance = echarts.init(container, this._activeTheme);
-    chartRegistry.add(this);
-    this._apply();
     this._statusOverlay = new ChartStatusOverlay(
       container,
       options.statusRenderer ?? getConfig().statusRenderer,
     );
-    this.setStatus(options.status ?? { type: 'ready' });
-    // Auto-dispose on container detach. Installed AFTER `_apply()` so a
-    // throwing adapter doesn't leave behind a sentinel whose disposer
-    // would race a half-initialized chart through `dispose()`. See
-    // disconnect-sentinel.ts for the full rationale (Vue Teleport
-    // self-healing, HMR, `<i-chart>` double-dispose ordering).
-    this._sentinel = installSentinel(container, () => this.dispose());
-    this._syncAutoResize();
+
+    // ECharts can reuse an instance already attached to this container.
+    // Failed construction must only dispose an instance it created.
+    const existingInstance = echarts.getInstanceByDom(container);
+    let instance: echarts.ECharts | undefined;
+    try {
+      instance = echarts.init(container, this._activeTheme);
+      this.ecInstance = instance;
+      this._apply();
+      this.setStatus(options.status ?? { type: 'ready' });
+      this._sentinel = installSentinel(container, () => this.dispose());
+      this._syncAutoResize();
+      // Hooks can switch the global theme while this chart is still outside
+      // the registry. Catch up before exposing it as a live chart.
+      const activeTheme = resolveThemeName();
+      if (this._explicitTheme === undefined && this._activeTheme !== activeTheme) {
+        this.applyGlobalTheme(activeTheme);
+      }
+      chartRegistry.add(this);
+    } catch (error) {
+      try {
+        if (instance) {
+          this._dispose(instance !== existingInstance);
+        } else {
+          // ECharts registers its instance before running afterinit hooks.
+          const created = echarts.getInstanceByDom(container);
+          if (created && created !== existingInstance) created.dispose();
+        }
+      } catch {
+        // Preserve the initialization error even if cleanup also fails.
+      }
+      throw error;
+    }
   }
 
   update(newData?: ChartData, newOptions?: AnyChartOptions): void {
@@ -320,9 +342,8 @@ export class IChart implements IChartInstance {
    * historical behaviour) so custom adapters that read `options.theme`
    * keep seeing the effective theme.
    *
-   * Private on purpose: `switchTheme()` is the only caller and it also
-   * resets the palette registry, so invoking this directly would leave the
-   * ColorHub "current theme" out of sync.
+   * The global theme must already be active: `switchTheme()` updates it
+   * and resets the palette registry before asking live charts to repaint.
    */
   private applyGlobalTheme(theme: string, force = false): void {
     if (!force && this._explicitTheme !== undefined) return;
@@ -387,6 +408,10 @@ export class IChart implements IChartInstance {
   }
 
   dispose(): void {
+    this._dispose(true);
+  }
+
+  private _dispose(disposeInstance: boolean): void {
     // Idempotent: see `_disposed` above. Both `<i-chart>`'s Lit
     // disconnect path and our sentinel can fire dispose for the same
     // instance during the same teardown — exit early on the second
@@ -399,29 +424,28 @@ export class IChart implements IChartInstance {
     // last, an `ecInstance.dispose()` throw would leak the sentinel
     // (still living in `container`, still holding a closure over a
     // disposed-but-still-registered chart).
-    this._sentinel?.remove();
-    this._sentinel = null;
-    this._disconnectAutoResize();
-    // ECharts' own `dispose()` clears every listener internally, so we
-    // only need to drop our local reference — no `off('hideTip', ...)`
-    // call here (which would throw post-dispose on some ECharts builds).
-    this._asyncTooltipDismiss = null;
-    // ECharts' dispose() clears its own listeners; just drop our references
-    // to the event wrappers so they (and the options closure they hold) can
-    // be collected.
-    this._boundEvents = [];
-    this._legendSelection.dispose();
-    // Run the adapter's final teardown (e.g. disconnect a ResizeObserver)
-    // before ECharts tears down the instance.
-    this._runApplyCleanup();
-    this._statusOverlay.dispose();
-    // Release this chart's consistentColors name lease so any auto-assigned
-    // palette slot it was the last holder of is recycled. This is the primary
-    // cleanup path that makes the registry / sentinel sweeps a fallback rather
-    // than load-bearing — see `releaseColorOwner` / `PaletteRegistry`.
-    releaseColorOwner(this);
-    chartRegistry.delete(this);
-    this.ecInstance.dispose();
+    try {
+      this._sentinel?.remove();
+      this._sentinel = null;
+      this._disconnectAutoResize();
+      this._legendSelection.dispose();
+      // Run the adapter's final teardown before ECharts disposes its instance.
+      this._runApplyCleanup();
+      this._statusOverlay.dispose();
+    } finally {
+      releaseColorOwner(this);
+      chartRegistry.delete(this);
+      // ECharts clears its own listeners when disposed. If a failed build
+      // shared an existing instance, detach only the handlers it installed.
+      if (disposeInstance) {
+        this._boundEvents = [];
+        this._asyncTooltipDismiss = null;
+        this.ecInstance.dispose();
+      } else {
+        this._rebindAsyncTooltipDismiss(undefined);
+        this._unbindEvents();
+      }
+    }
   }
 
   /** Install the shared container observer used by createChart() and <i-chart>. */
@@ -621,16 +645,10 @@ export class IChart implements IChartInstance {
    * internal event dispatch.
    */
   private _rebindEvents(): void {
+    this._unbindEvents();
     const ec = this.ecInstance as unknown as {
       on?: (event: string, handler: (...args: unknown[]) => void) => void;
-      off?: (event: string, handler: (...args: unknown[]) => void) => void;
     };
-    if (this._boundEvents.length && typeof ec.off === 'function') {
-      for (const { event, handler } of this._boundEvents) {
-        ec.off(event, handler);
-      }
-    }
-    this._boundEvents = [];
 
     const events = this._options.events;
     if (!events || typeof ec.on !== 'function') return;
@@ -653,6 +671,16 @@ export class IChart implements IChartInstance {
       };
       ec.on(event, wrapper);
       this._boundEvents.push({ event, handler: wrapper });
+    }
+  }
+
+  private _unbindEvents(): void {
+    const events = this._boundEvents;
+    this._boundEvents = [];
+    if (events.length && typeof this.ecInstance.off === 'function') {
+      for (const { event, handler } of events) {
+        this.ecInstance.off(event, handler);
+      }
     }
   }
 
@@ -730,7 +758,7 @@ export class IChart implements IChartInstance {
  * async-tooltip-shaped is present.
  */
 function extractAsyncTooltipDismiss(option: unknown): (() => void) | null {
-  const tooltip = (option as { tooltip?: unknown }).tooltip;
+  const tooltip = (option as { tooltip?: unknown } | undefined)?.tooltip;
   if (!tooltip) return null;
   const candidates = Array.isArray(tooltip) ? tooltip : [tooltip];
   for (const t of candidates) {

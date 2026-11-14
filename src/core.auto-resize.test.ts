@@ -5,6 +5,7 @@ const { resizeSpy } = vi.hoisted(() => ({ resizeSpy: vi.fn() }));
 
 vi.mock('echarts', () => ({
   use: vi.fn(),
+  getInstanceByDom: vi.fn(() => undefined),
   init: vi.fn(() => ({
     setOption: vi.fn(),
     clear: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock('@echarts-x/custom-word-cloud', () => ({
 
 import { IChart } from './core.js';
 import { registerAdapter } from './adapters/index.js';
+import { chartRegistry } from './registry.js';
 import type { ChartData } from './types.js';
 
 type ObserverCallback = ConstructorParameters<typeof ResizeObserver>[0];
@@ -108,6 +110,34 @@ describe('IChart automatic resize', () => {
     expect(addSpy).toHaveBeenCalledWith('resize', expect.any(Function));
     chart.dispose();
     expect(removeSpy).toHaveBeenCalledWith('resize', expect.any(Function));
+  });
+
+  it('cleans up adapter effects, status and observer resources if initialization fails after rendering', () => {
+    const initError = new Error('observer setup failure');
+    class FailingResizeObserver extends ResizeObserverStub {
+      override readonly observe = vi.fn(() => { throw initError; });
+    }
+    vi.stubGlobal('ResizeObserver', FailingResizeObserver);
+    const container = makeContainer();
+    const adapterCleanup = vi.fn();
+    const statusCleanup = vi.fn();
+    const registrySize = chartRegistry.size;
+    registerAdapter('late-failure-stub', {
+      validate: () => true,
+      resolve: () => ({ option: { series: [] }, onInit: () => adapterCleanup }),
+    });
+
+    expect(() => new IChart(container, 'late-failure-stub', data, {
+      status: { type: 'loading' },
+      statusRenderer: () => statusCleanup,
+    })).toThrow(initError);
+
+    expect(adapterCleanup).toHaveBeenCalledOnce();
+    expect(statusCleanup).toHaveBeenCalledOnce();
+    expect(ResizeObserverStub.instances[0].disconnect).toHaveBeenCalledOnce();
+    expect(container.querySelector('icharts-sentinel, .ichart-status-layer')).toBeNull();
+    expect(container.style.position).toBe('');
+    expect(chartRegistry.size).toBe(registrySize);
   });
 });
 
