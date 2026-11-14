@@ -59,6 +59,7 @@ value axis it is the `[x, y]` pair, which is useful for unit-aware formatting.
 Line, area, and default vertical bar charts share an X axis and create a right
 Y axis when a series sets `yAxisIndex: 1`. Other series use the left axis
 (`0`) by default. The top-level `yAxis` options apply to the left axis.
+With `stacked: true`, each Y axis stacks its own series independently.
 
 ```ts
 createChart(el, 'bar', data, {

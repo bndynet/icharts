@@ -7,6 +7,11 @@ export function getSeriesOpts(name: string, options: XYChartOptions): SeriesOpti
   return { ...wildcard, ...named };
 }
 
+/** ECharts groups by stack name even when series use different Y axes. */
+export function getYAxisStackId(yAxisIndex = 0): string {
+  return yAxisIndex === 0 ? 'Total' : `Total:y${yAxisIndex}`;
+}
+
 export function getYAxisCount(data: XYData, options: XYChartOptions): number {
   let count = 1;
   if (options.series) {

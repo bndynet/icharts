@@ -22,6 +22,7 @@ import {
 import {
   getSeriesOpts,
   getYAxisCount,
+  getYAxisStackId,
   applyMarkLines,
   applyMarkPoints,
   applySeriesProgressiveOptions,
@@ -331,6 +332,7 @@ function buildBarSeries(
   const variant = options.variant ?? 'default';
   const isSpark = variant === 'spark';
 
+  const stackGroups = new Map<string, Record<string, unknown>[]>();
   const rawSeries = data.series.map((s) => {
     const so = getSeriesOpts(s.name, options);
 
@@ -349,7 +351,11 @@ function buildBarSeries(
     }
 
     if (options.stacked) {
-      series.stack = 'Total';
+      const stack = getYAxisStackId(so.yAxisIndex);
+      series.stack = stack;
+      const group = stackGroups.get(stack);
+      if (group) group.push(series);
+      else stackGroups.set(stack, [series]);
     }
 
     if (so.yAxisIndex !== undefined) series.yAxisIndex = so.yAxisIndex;
@@ -388,7 +394,7 @@ function buildBarSeries(
   });
 
   if (options.stacked) {
-    applyStackedRadius(rawSeries, isHorizontal);
+    for (const group of stackGroups.values()) applyStackedRadius(group, isHorizontal);
   } else {
     applyNonStackedRadius(rawSeries, isHorizontal);
   }
@@ -430,14 +436,14 @@ function applyStackedRadius(
   series: Record<string, unknown>[],
   isHorizontal: boolean,
 ): void {
-  if (series.length === 0) return;
-  const dataLength = (series[0].data as unknown[]).length;
+  const dataLength = series.reduce((max, s) => Math.max(max, (s.data as unknown[]).length), 0);
 
   const stackEnd: number[] = new Array(dataLength).fill(-1);
 
   for (let dataIdx = 0; dataIdx < dataLength; dataIdx++) {
     for (let seriesIdx = series.length - 1; seriesIdx >= 0; seriesIdx--) {
-      const val = (series[seriesIdx].data as unknown[])[dataIdx];
+      const item = (series[seriesIdx].data as unknown[])[dataIdx];
+      const val = Array.isArray(item) ? item[1] : item;
       if (val !== undefined && val !== null && val !== '-') {
         stackEnd[dataIdx] = seriesIdx;
         break;

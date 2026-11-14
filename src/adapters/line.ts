@@ -30,6 +30,7 @@ import { resolveRaceFrameDuration, resolveRaceLabelHeadroom } from './common/rac
 import {
   getSeriesOpts,
   getYAxisCount,
+  getYAxisStackId,
   applyMarkLines,
   applyMarkPoints,
   applySeriesProgressiveOptions,
@@ -469,7 +470,7 @@ function buildLineSeries(
     }
 
     if (options.stacked) {
-      series.stack = 'Total';
+      series.stack = getYAxisStackId(so.yAxisIndex);
     }
 
     if (so.yAxisIndex !== undefined) series.yAxisIndex = so.yAxisIndex;
