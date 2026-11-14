@@ -18,7 +18,20 @@ Line, bar, and area share the same runtime shape. The library exports `LineData`
 
 ### Time axis
 
-Pass date strings or timestamps as `categories` — the axis switches to time mode automatically. Supported formats: `YYYY-MM-DD`, `YYYY/MM/DD`, `YYYY-MM-DD HH:mm`, ISO 8601, Unix timestamps (ms or s).
+Pass date strings or timestamps as `categories` to select a continuous time
+axis automatically. Accepted strings include `YYYY-MM-DD`, `YYYY/MM/DD`,
+`YYYY-MM-DD HH:mm`, and ISO date-times with fractional seconds and offsets
+such as `2026-11-25T00:00:00.000Z` or `2026-11-25T05:30:00+05:30`.
+Strings without a timezone use the rendering environment’s local time.
+
+For time coordinates, X axis bounds, and X-only `dataZoom` value bounds,
+numeric values with a 10-digit magnitude are interpreted as Unix seconds. Other numeric
+coordinates are passed through as milliseconds. Use a date string if a
+historical millisecond timestamp also has a 10-digit magnitude. Explicit
+`xAxis.type: 'value'` or `'category'` preserves the input values.
+
+Time axes position the supplied points by elapsed time. If dates are
+missing, the caller decides whether to supply values for those dates.
 
 ### Numeric value axis
 
@@ -370,7 +383,7 @@ Race-specific options live under `race`:
 
 #### Smooth streaming feel (axis pinning)
 
-By default, line race auto-pins `xAxis.min` to the first category **only when the categories are timestamps** (10-digit unix seconds, 13-digit unix ms, or ISO date strings). On a category axis (e.g. `[1960, 1961, …]` as plain 4-digit numbers, or strings like `'Q1'`), ECharts re-lays out the axis every frame and existing points slide horizontally — the line appears to "compress" instead of extend.
+On time or value axes, line race auto-pins `xAxis.min` to the first coordinate unless you provide a lower bound. On a category axis (e.g. `[1960, 1961, …]` as plain 4-digit numbers, or strings like `'Q1'`), ECharts re-lays out the axis every frame and existing points slide horizontally — the line appears to "compress" instead of extend.
 
 For a truly smooth, ticker-style stream, do both:
 

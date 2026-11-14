@@ -1,4 +1,5 @@
 import type { DataZoomConfig, DataZoomOptions, XYChartOptions } from '../../types.js';
+import { normalizeTimeValue } from './date-utils.js';
 import { getChartPadding } from './shared.js';
 
 const STANDARD_XY_DATA_ZOOM: DataZoomOptions[] = [
@@ -38,11 +39,34 @@ export function applyXYInteractionOptions(
   if (options.dataZoom !== undefined) {
     const dataZoom = resolveDataZoomOptions(options.dataZoom);
     if (dataZoom !== undefined) {
-      option.dataZoom = positionXYDataZoom(dataZoom, options, legendShow, option);
+      const xAxis = (option.xAxis as { type?: string }[] | undefined)?.[0];
+      const normalized = xAxis?.type === 'time' ? normalizeTimeZoom(dataZoom) : dataZoom;
+      option.dataZoom = positionXYDataZoom(normalized, options, legendShow, option);
     }
     else delete option.dataZoom;
   }
   if (options.toolbox !== undefined) option.toolbox = options.toolbox;
+}
+
+function normalizeTimeZoom(configured: DataZoomOptions | DataZoomOptions[]): DataZoomOptions | DataZoomOptions[] {
+  const normalize = (zoom: DataZoomOptions): DataZoomOptions => {
+    if (zoom.yAxisIndex !== undefined) return zoom;
+    const target = zoom.xAxisIndex;
+    const targetsTime = target === undefined ? zoom.orient !== 'vertical'
+      : Array.isArray(target) ? target.includes(0) : target === 0;
+    if (!targetsTime) return zoom;
+
+    const { startValue, endValue } = zoom;
+    const bounds: DataZoomOptions = {};
+    if (typeof startValue === 'number' || typeof startValue === 'string') {
+      bounds.startValue = normalizeTimeValue(startValue);
+    }
+    if (typeof endValue === 'number' || typeof endValue === 'string') {
+      bounds.endValue = normalizeTimeValue(endValue);
+    }
+    return { ...zoom, ...bounds };
+  };
+  return Array.isArray(configured) ? configured.map(normalize) : normalize(configured);
 }
 
 function isXAxisSlider(zoom: DataZoomOptions): boolean {

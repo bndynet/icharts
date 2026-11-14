@@ -27,6 +27,7 @@ import {
   resolveXAxisType,
 } from './common/index.js';
 import { resolveRaceFrameDuration, resolveRaceLabelHeadroom } from './common/race-utils.js';
+import { normalizeTimeValue } from './common/date-utils.js';
 import {
   getSeriesOpts,
   getYAxisCount,
@@ -51,6 +52,8 @@ export function resolveLineOptions(
   const isTime = xAxisType === 'time';
   const seriesNames = data.series.map((s) => s.name);
   const isSpark = variant === 'spark';
+  const xAxis = buildXAxis(data, options, isTime);
+  if (isSpark) xAxis[0].show = false;
 
   const yAxisCount = getYAxisCount(data, options);
   const colors = resolveColors(seriesNames, options);
@@ -66,14 +69,7 @@ export function resolveLineOptions(
     grid: isSpark
       ? { top: 0, right: 0, bottom: 0, left: 0, containLabel: false }
       : buildGrid(options, { names: seriesNames }),
-    xAxis: isSpark
-      ? [{
-        show: false,
-        type: xAxisType,
-        data: xAxisType === 'category' ? data.categories : undefined,
-        boundaryGap: xAxisType === 'category',
-      }]
-      : buildXAxis(data, options, isTime),
+    xAxis,
     yAxis: isSpark
       ? [{ show: false, type: 'value' }]
       : buildYAxis(options, yAxisCount),
@@ -188,7 +184,7 @@ function resolveLineRaceOptions(
   if (xAxisType !== 'category' && data.categories.length > 0) {
     const first = xAxis[0] as Record<string, unknown>;
     if (first.min === undefined) {
-      first.min = data.categories[0];
+      first.min = isTime ? normalizeTimeValue(data.categories[0]) : data.categories[0];
     }
   }
 
@@ -251,6 +247,8 @@ export function resolveAreaOptions(
   const seriesNames = data.series.map((s) => s.name);
   const variant = options.variant ?? 'default';
   const isSpark = variant === 'spark';
+  const xAxis = buildXAxis(data, options, isTime);
+  if (isSpark) xAxis[0].show = false;
 
   const yAxisCount = getYAxisCount(data, options);
   const colors = resolveColors(seriesNames, options);
@@ -266,14 +264,7 @@ export function resolveAreaOptions(
     grid: isSpark
       ? { top: 0, right: 0, bottom: 0, left: 0, containLabel: false }
       : buildGrid(options, { names: seriesNames }),
-    xAxis: isSpark
-      ? [{
-        show: false,
-        type: xAxisType,
-        data: xAxisType === 'category' ? data.categories : undefined,
-        boundaryGap: xAxisType === 'category',
-      }]
-      : buildXAxis(data, options, isTime),
+    xAxis,
     yAxis: isSpark
       ? [{ show: false, type: 'value' }]
       : buildYAxis(options, yAxisCount),
@@ -436,6 +427,7 @@ function buildLineSeries(
   isArea: boolean,
 ): Record<string, unknown>[] {
   const isSpark = options.variant === 'spark';
+  const xValues = xAxisType === 'time' ? data.categories.map(normalizeTimeValue) : data.categories;
 
   return data.series.map((s) => {
     const so = getSeriesOpts(s.name, options);
@@ -446,7 +438,7 @@ function buildLineSeries(
       name: s.name,
       type: seriesType,
       data: xAxisType !== 'category'
-        ? s.data.map((v, i) => [data.categories[i], v])
+        ? s.data.map((v, i) => [xValues[i], v])
         : s.data,
     };
 

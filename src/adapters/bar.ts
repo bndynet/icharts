@@ -2,6 +2,7 @@ import type { BarData, BarChartOptions } from '../types.js';
 import type { ChartSetupResult, RenderContext } from './index.js';
 import { resolveColors } from '../utils.js';
 import { resolveRaceFrameDuration, resolveRaceLabelHeadroom } from './common/race-utils.js';
+import { normalizeTimeValue } from './common/date-utils.js';
 import {
   applyAxisLabel,
   buildTitle,
@@ -90,7 +91,8 @@ export function resolveBarOptions(
   };
 
   if (isSpark) {
-    eOption.xAxis = [{ show: false, ...categoryAxis }];
+    const xAxis = xAxisType === 'category' ? categoryAxis : buildXAxis(data, options, isTime)[0];
+    eOption.xAxis = [{ ...xAxis, show: false }];
     eOption.yAxis = [{ show: false, ...valueAxis }];
   } else if (isHorizontal) {
     // Horizontal: y-axis is the category axis. Wire `options.yAxis.formatLabel`
@@ -331,6 +333,9 @@ function buildBarSeries(
 ): Record<string, unknown>[] {
   const variant = options.variant ?? 'default';
   const isSpark = variant === 'spark';
+  const xValues = !isHorizontal && xAxisType === 'time'
+    ? data.categories.map(normalizeTimeValue)
+    : data.categories;
 
   const stackGroups = new Map<string, Record<string, unknown>[]>();
   const rawSeries = data.series.map((s) => {
@@ -342,7 +347,7 @@ function buildBarSeries(
       name: s.name,
       type: 'bar',
       data: !isHorizontal && xAxisType !== 'category'
-        ? s.data.map((v, i) => [data.categories[i], v])
+        ? s.data.map((v, i) => [xValues[i], v])
         : seriesData,
     };
 

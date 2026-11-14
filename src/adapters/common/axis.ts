@@ -1,6 +1,6 @@
 import type { AxisOptions, AxisType, XYChartOptions, XYData } from '../../types.js';
 import { deepMerge } from '../../utils.js';
-import { formatDateByPattern, DATE_STRING_RE } from './date-utils.js';
+import { formatDateByPattern, isTimeString, normalizeTimeValue } from './date-utils.js';
 import {
   type CompiledRichText,
   mergeCompiledRichStyles,
@@ -36,8 +36,8 @@ export function buildXAxis(
   const scale = resolveAxisScale(axisType, userAxis);
   if (scale !== undefined) axis.scale = scale;
 
-  if (isAxisBound(userAxis.min)) axis.min = userAxis.min;
-  if (isAxisBound(userAxis.max)) axis.max = userAxis.max;
+  if (isAxisBound(userAxis.min)) axis.min = isTime ? normalizeTimeValue(userAxis.min) : userAxis.min;
+  if (isAxisBound(userAxis.max)) axis.max = isTime ? normalizeTimeValue(userAxis.max) : userAxis.max;
 
   if (userAxis.name) {
     axis.name = userAxis.name;
@@ -277,12 +277,12 @@ export function isTimeCategories(categories: (string | number)[]): boolean {
     if (typeof v === 'number') {
       if (v === 0) return true;
       const abs = Math.abs(v);
-      if (abs < 1e8) return false;
+      if (!Number.isFinite(v) || abs < 1e8 || abs > 8.64e15) return false;
       if (abs >= 1e9) hasRealTimestamp = true;
       return true;
     }
     if (typeof v === 'string') {
-      const ok = DATE_STRING_RE.test(v.trim());
+      const ok = isTimeString(v);
       if (ok) hasRealTimestamp = true;
       return ok;
     }

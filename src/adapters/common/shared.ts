@@ -48,7 +48,7 @@ export function getPositiveLegendSize(value: unknown): number | undefined {
 /**
  * Treat NaN/undefined as "not set" for axis min/max.
  */
-export function isAxisBound(value: unknown): boolean {
+export function isAxisBound(value: unknown): value is string | number {
   if (value === undefined || value === null) return false;
   if (typeof value === 'number') return Number.isFinite(value);
   return typeof value === 'string' && value.length > 0;
