@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { CustomSeriesRenderItem } from 'echarts';
 import { mixOklab } from '@bndynet/color-hub';
-import type { XYData } from '../types.js';
-import { resolveLineOptions } from './line.js';
+import type { XYChartOptions, XYData } from '../types.js';
+import { resolveAreaOptions, resolveLineOptions } from './line.js';
 import { DEFAULT_LABEL_FONT_SIZE } from './common/index.js';
 
 const racers = ['China', 'India', 'USA', 'Nigeria', 'Pakistan'];
@@ -570,6 +570,46 @@ describe('AxisOptions min/max propagation', () => {
     const yAxis = option.yAxis as Record<string, unknown>[];
     expect(yAxis[0].min).toBe('dataMin');
     expect(yAxis[0].max).toBe('dataMax');
+  });
+});
+
+describe('raw y-axis tick alignment', () => {
+  const resolvers = {
+    line: (options: XYChartOptions) => resolveLineOptions(defaultFrame, options).option,
+    area: (options: XYChartOptions) => resolveAreaOptions(defaultFrame, options),
+    'line race': (options: XYChartOptions) =>
+      resolveLineOptions(defaultFrame, { ...options, variant: 'race' }).option,
+  };
+
+  it('keeps the right axis as the reference when the left axis is explicitly aligned', () => {
+    const yAxis = [{ type: 'value', alignTicks: true }, { type: 'value', max: 25 }];
+    const { option } = resolveLineOptions(defaultFrame, { echarts: { yAxis } });
+
+    expect(option.yAxis).toEqual(yAxis);
+  });
+
+  it.each(Object.entries(resolvers))('defaults only eligible secondary axes for %s', (_name, resolve) => {
+    const category = Object.freeze({ type: 'category', data: ['Low', 'High'] });
+    const firstValue = Object.freeze({ type: 'value', gridIndex: 0 });
+    const firstLog = Object.freeze({ type: 'log', gridId: 'detail', min: 1 });
+    const disabled = Object.freeze({ type: 'log', alignTicks: false });
+    const time = Object.freeze({ type: 'time', gridIndex: 0 });
+    const secondValue = Object.freeze({ type: 'value', gridIndex: 1, min: 0, max: 20 });
+    const yAxis = Object.freeze([category, firstValue, firstLog, disabled, time, secondValue]);
+    const grid = [{ id: 'summary' }, { id: 'detail' }];
+
+    const option = resolve({ echarts: { grid, yAxis } });
+
+    expect(option.yAxis).toEqual([
+      category,
+      firstValue,
+      firstLog,
+      disabled,
+      time,
+      { ...secondValue, alignTicks: true },
+    ]);
+    expect(option.yAxis).not.toBe(yAxis);
+    expect(secondValue).not.toHaveProperty('alignTicks');
   });
 });
 

@@ -1,6 +1,6 @@
 import type { BarData, BarChartOptions } from '../types.js';
 import type { ChartSetupResult, RenderContext } from './index.js';
-import { deepMerge, resolveColors } from '../utils.js';
+import { resolveColors } from '../utils.js';
 import { resolveRaceFrameDuration, resolveRaceLabelHeadroom } from './common/race-utils.js';
 import {
   applyAxisLabel,
@@ -8,6 +8,7 @@ import {
   buildLegend,
   buildGrid,
   buildXAxis,
+  buildYAxis,
   buildTooltip,
   buildSparkTooltip,
   buildEmphasisBlur,
@@ -15,10 +16,12 @@ import {
   applyXYInteractionOptions,
   applyXYPerformanceDefaults,
   getAutoSeriesProgressive,
+  mergeXYOptionOverrides,
   resolveXAxisType,
 } from './common/index.js';
 import {
   getSeriesOpts,
+  getYAxisCount,
   applyMarkLines,
   applyMarkPoints,
   applySeriesProgressiveOptions,
@@ -116,7 +119,7 @@ export function resolveBarOptions(
       );
       eOption.xAxis = [categoryAxis];
     }
-    eOption.yAxis = [valueAxis];
+    eOption.yAxis = buildYAxis(options, getYAxisCount(data, options));
   }
 
   const series = buildBarSeries(
@@ -134,7 +137,7 @@ export function resolveBarOptions(
   // explicit continuous x-axis path only.
   applyXYPerformanceDefaults(eOption, data, isHorizontal ? 'category' : xAxisType, options);
 
-  const merged = deepMerge(eOption, (options.echarts ?? {}) as Record<string, unknown>);
+  const merged = mergeXYOptionOverrides(eOption, options.echarts);
   // Palette source switches based on colorByCategory: when enabled, derive
   // colors from category names (so ECharts colorBy:'data' picks per-bar
   // colors); otherwise use series names (one color per series).
@@ -294,7 +297,7 @@ function resolveBarRaceOptions(
     !enableColorByCategory && (options.legend?.show ?? true),
   );
 
-  const merged = deepMerge(eOption, (options.echarts ?? {}) as Record<string, unknown>);
+  const merged = mergeXYOptionOverrides(eOption, options.echarts);
   merged.color = enableColorByCategory
     ? resolveColors(data.categories.map(String), options)
     : resolveColors([seriesName], options);

@@ -115,6 +115,51 @@ describe('renderChartToSVGString — adapter output reaches the markup', () => {
     expect(svg).toContain('Cost');
   });
 
+  it.each([
+    {
+      type: 'bar',
+      axisOptions: { yAxis: { formatLabel: (value: string | number) => `Left ${value}` } },
+      rightLabel: /^\d+$/,
+    },
+    {
+      type: 'line',
+      axisOptions: {
+        echarts: {
+          yAxis: [
+            { type: 'value', position: 'left', axisLabel: { formatter: 'Left {value}' } },
+            { type: 'value', position: 'right', axisLabel: { formatter: 'Right {value}' } },
+          ],
+        },
+      },
+      rightLabel: /^Right /,
+    },
+  ])('renders aligned left and right Y-axis ticks for $type', ({ type, axisOptions, rightLabel }) => {
+    const svg = renderChartToSVGString(
+      type,
+      {
+        categories: ['Jan', 'Feb', 'Mar'],
+        series: [
+          { name: 'Revenue', data: [1200, 1500, 1400] },
+          { name: 'Growth', data: [12, 18, 5] },
+        ],
+      },
+      { width: 800, height: 400 },
+      { ...axisOptions, series: { Growth: { yAxisIndex: 1 } } },
+    );
+
+    const labels = Array.from(svg.matchAll(
+      /<text\b[^>]*\btransform="translate\([^ ]+ ([^)]+)\)"[^>]*>([^<]+)<\/text>/g,
+    ));
+    const rowsFor = (pattern: RegExp): number[] => labels
+      .filter(([, , label]) => pattern.test(label))
+      .map(([, y]) => Number(y))
+      .sort((a, b) => a - b);
+    const leftRows = rowsFor(/^Left /);
+
+    expect(leftRows.length).toBeGreaterThan(2);
+    expect(rowsFor(rightLabel)).toEqual(leftRows);
+  });
+
   it('renders pie title + legend entries through the pie adapter', () => {
     // Legend assertions are layout-stable; slice-label assertions
     // are NOT — ECharts truncates labels to ellipses when they

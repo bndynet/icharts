@@ -14,6 +14,21 @@
       </template>
     </DemoCard>
 
+    <DemoCard ref="dualAxisBarCard" title="Dual Y-Axis Bar" tag="yAxisIndex: 1">
+      <template #code>
+        <pre v-pre class="code-block">createChart(el, 'bar', {
+  categories: ['Q1', 'Q2', 'Q3', 'Q4'],
+  series: [
+    { name: 'Revenue', data: [1200, 1500, 1400, 1700] },
+    { name: 'Orders', data: [12, 18, 15, 21] },
+  ],
+}, {
+  yAxis: { formatLabel: (value) => `$${value}` },
+  series: { Orders: { yAxisIndex: 1 } },
+});</pre>
+      </template>
+    </DemoCard>
+
     <DemoCard ref="stackedBarCard" title="Stacked Bar" tag="stacked: true">
       <template #code>
         <pre v-pre class="code-block">createChart(el, 'bar', data, {
@@ -84,6 +99,7 @@ import DemoCard from '../../components/DemoCard.vue';
 type CardRef = InstanceType<typeof DemoCard>;
 
 const barCard = ref<CardRef>();
+const dualAxisBarCard = ref<CardRef>();
 const stackedBarCard = ref<CardRef>();
 const hbarCard = ref<CardRef>();
 const colorByCategoryCard = ref<CardRef>();
@@ -117,6 +133,21 @@ const hourlyData = {
 // container — see `LineAreaCharts.vue` for the full note.
 onMounted(() => {
   createChart(barCard.value!.chartEl!, 'bar', barData, { title: 'Quarterly Sales' });
+  createChart(
+    dualAxisBarCard.value!.chartEl!,
+    'bar',
+    {
+      categories: ['Q1', 'Q2', 'Q3', 'Q4'],
+      series: [
+        { name: 'Revenue', data: [1200, 1500, 1400, 1700] },
+        { name: 'Orders', data: [12, 18, 15, 21] },
+      ],
+    },
+    {
+      yAxis: { formatLabel: (value) => `$${value}` },
+      series: { Orders: { yAxisIndex: 1 } },
+    },
+  );
   createChart(stackedBarCard.value!.chartEl!, 'bar', barData, { stacked: true, title: 'Stacked Revenue' });
   createChart(hbarCard.value!.chartEl!, 'bar', hbarData, { variant: 'horizontal', title: 'Browser Share' });
   createChart(

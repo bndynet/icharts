@@ -9,7 +9,7 @@ import type {
 import type { CustomSeriesRenderItem } from 'echarts';
 import { mixOklab } from '@bndynet/color-hub';
 import type { ChartSetupResult, RenderContext } from './index.js';
-import { buildSparkAreaGradient, deepMerge, resolveColors } from '../utils.js';
+import { buildSparkAreaGradient, resolveColors } from '../utils.js';
 import {
   buildTitle,
   buildLegend,
@@ -23,6 +23,7 @@ import {
   applyXYInteractionOptions,
   applyXYPerformanceDefaults,
   getAutoSeriesProgressive,
+  mergeXYOptionOverrides,
   resolveXAxisType,
 } from './common/index.js';
 import { resolveRaceFrameDuration, resolveRaceLabelHeadroom } from './common/race-utils.js';
@@ -87,7 +88,7 @@ export function resolveLineOptions(
   applyXYInteractionOptions(eOption, options, !isSpark && (options.legend?.show ?? true));
   applyXYPerformanceDefaults(eOption, data, xAxisType, options);
 
-  const merged = deepMerge(eOption, (options.echarts ?? {}) as Record<string, unknown>);
+  const merged = mergeXYOptionOverrides(eOption, options.echarts);
   merged.color = colors;
   return { option: merged };
 }
@@ -234,7 +235,7 @@ function resolveLineRaceOptions(
   applyXYInteractionOptions(eOption, options, options.legend?.show ?? true);
   applyXYPerformanceDefaults(eOption, data, xAxisType, options);
 
-  const merged = deepMerge(eOption, (options.echarts ?? {}) as Record<string, unknown>);
+  const merged = mergeXYOptionOverrides(eOption, options.echarts);
   merged.color = colors;
   return { option: merged, notMerge: false };
 }
@@ -286,7 +287,7 @@ export function resolveAreaOptions(
 
   applyXYInteractionOptions(eOption, options, !isSpark && (options.legend?.show ?? true));
 
-  const merged = deepMerge(eOption, (options.echarts ?? {}) as Record<string, unknown>);
+  const merged = mergeXYOptionOverrides(eOption, options.echarts);
   merged.color = colors;
 
   // Spark area fill is a per-series gradient derived from each series color;

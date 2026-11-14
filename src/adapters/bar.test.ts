@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { XYData } from '../types.js';
+import type { SeriesOptions, XYData } from '../types.js';
 import { resolveBarOptions } from './bar.js';
 import { DEFAULT_LABEL_FONT_SIZE } from './common/index.js';
 
@@ -23,6 +23,72 @@ describe('bar adapter', () => {
       const { option } = resolveBarOptions(singleSeriesData, {});
       const grid = option.grid as Record<string, unknown>;
       expect(grid.show).toBe(true);
+    });
+
+    it('builds one numeric y-axis by default', () => {
+      const { option } = resolveBarOptions(singleSeriesData, {});
+      expect(option.yAxis).toMatchObject([{ type: 'value', splitArea: { show: false } }]);
+    });
+
+    it.each<{ source: string; series: Record<string, SeriesOptions> }>([
+      { source: 'named series', series: { Revenue: { yAxisIndex: 0 }, Growth: { yAxisIndex: 1 } } },
+      { source: 'wildcard', series: { '*': { yAxisIndex: 1 }, Revenue: { yAxisIndex: 0 } } },
+    ])('builds a secondary y-axis from $source options', ({ series }) => {
+      const data: XYData = {
+        categories: ['Q1', 'Q2'],
+        series: [
+          { name: 'Revenue', data: [200, 300] },
+          { name: 'Growth', data: [5, 8] },
+        ],
+      };
+      const { option } = resolveBarOptions(data, {
+        series,
+        yAxis: {
+          name: 'Revenue ($)',
+          includeZero: false,
+          min: 100,
+          max: 400,
+          formatLabel: (value) => `$${value}`,
+        },
+      });
+      expect(option.yAxis).toMatchObject([
+        { type: 'value', name: 'Revenue ($)', scale: true, min: 100, max: 400 },
+        { type: 'value', alignTicks: true },
+      ]);
+      const axes = option.yAxis as Array<{ axisLabel?: { formatter: (value: number) => string } }>;
+      expect(axes[0].axisLabel?.formatter(200)).toBe('$200');
+      expect(option.series).toMatchObject([
+        { name: 'Revenue', type: 'bar', yAxisIndex: 0 },
+        { name: 'Growth', type: 'bar', yAxisIndex: 1 },
+      ]);
+    });
+
+    it('aligns raw y-axis ticks while preserving the replacement axes and caller input', () => {
+      const primary = Object.freeze({ type: 'value', position: 'left' });
+      const secondary = Object.freeze({
+        type: 'value',
+        gridIndex: 0,
+        position: 'right',
+        min: 0,
+        max: 100,
+        axisLabel: Object.freeze({ formatter: '{value}%' }),
+      });
+      const yAxis = Object.freeze([primary, secondary]);
+      const { option } = resolveBarOptions(singleSeriesData, {
+        yAxis: { name: 'Generated axis' },
+        echarts: { yAxis },
+      });
+
+      expect(option.yAxis).toEqual([primary, { ...secondary, alignTicks: true }]);
+      expect(option.yAxis).not.toBe(yAxis);
+      expect(secondary).not.toHaveProperty('alignTicks');
+    });
+
+    it('honors a raw y-axis interval without adding tick alignment', () => {
+      const yAxis = [{ type: 'value' }, { type: 'value', interval: 20 }];
+      const { option } = resolveBarOptions(singleSeriesData, { echarts: { yAxis } });
+
+      expect(option.yAxis).toEqual([{ type: 'value' }, { type: 'value', interval: 20 }]);
     });
 
     it('reserves bottom grid space only when the legend is shown', () => {

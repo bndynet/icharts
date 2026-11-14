@@ -54,6 +54,24 @@ For axis tooltips, `ctx.series[i].value` remains the y value for compatibility.
 `ctx.series[i].rawValue` preserves the original ECharts value; on a numeric
 value axis it is the `[x, y]` pair, which is useful for unit-aware formatting.
 
+### Dual Y axes
+
+Line, area, and default vertical bar charts share an X axis and create a right
+Y axis when a series sets `yAxisIndex: 1`. Other series use the left axis
+(`0`) by default. The top-level `yAxis` options apply to the left axis.
+
+```ts
+createChart(el, 'bar', data, {
+  series: { Growth: { yAxisIndex: 1 } },
+});
+```
+
+Numeric Y axes in the same grid align their tick positions by default and keep
+their own units and ranges. To customize the right axis, pass both axis
+definitions in `echarts.yAxis`, which replaces the generated array. Tick
+alignment also defaults on for these axes. Set `alignTicks: false` or an
+explicit `interval` on the right axis to use its own tick spacing.
+
 ## Options
 
 ### `XYChartOptions` (shared by line / bar / area, extends `ChartOptions`)

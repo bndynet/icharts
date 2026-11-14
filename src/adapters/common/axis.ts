@@ -1,4 +1,5 @@
 import type { AxisOptions, AxisType, XYChartOptions, XYData } from '../../types.js';
+import { deepMerge } from '../../utils.js';
 import { formatDateByPattern, DATE_STRING_RE } from './date-utils.js';
 import {
   type CompiledRichText,
@@ -75,8 +76,7 @@ export function buildXAxis(
  * axis with `data: categoryValues` — used by horizontal-bar / bar-race for
  * the racer / category labels on the left edge. Without it the axes default
  * to `type: 'value'`. Per-axis `min` / `max` / `name` / `formatLabel` /
- * `show` are sourced from `options.yAxis` and applied to the first axis only
- * (axes 1+ get `alignTicks: true` and inherit the rest from ECharts).
+ * `show` are sourced from `options.yAxis` and applied to the first axis only.
  */
 export function buildYAxis(
   options: XYChartOptions,
@@ -128,14 +128,52 @@ export function buildYAxis(
       );
     }
 
-    if (i > 0) {
-      axis.alignTicks = true;
-    }
-
     axes.push(axis);
   }
 
   return axes;
+}
+
+function isOptionObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function getAxisGridIndex(axis: Record<string, unknown>, grids: readonly unknown[]): number {
+  if (typeof axis.gridIndex === 'number') return axis.gridIndex;
+  if (axis.gridId == null) return 0;
+  return grids.findIndex((grid) =>
+    isOptionObject(grid) && grid.id != null && String(grid.id) === String(axis.gridId),
+  );
+}
+
+/** Apply tick alignment to the effective Y axes, including raw ECharts overrides. */
+export function mergeXYOptionOverrides(
+  option: Record<string, unknown>,
+  overrides: XYChartOptions['echarts'],
+): Record<string, unknown> {
+  const merged = deepMerge(option, overrides);
+  const axes = merged.yAxis;
+  if (!Array.isArray(axes) || axes.length < 2) return merged;
+
+  const grids = Array.isArray(merged.grid) ? merged.grid : [merged.grid];
+  const gridsWithReferenceAxis = new Set<number>();
+  merged.yAxis = axes.map((axis: unknown) => {
+    if (!isOptionObject(axis)) return axis;
+    const type = axis.type ?? (axis.data ? 'category' : 'value');
+    if (type !== 'value' && type !== 'log') return axis;
+
+    const gridIndex = getAxisGridIndex(axis, grids);
+    if (gridIndex < 0) return axis;
+    // An explicitly aligned axis cannot be the reference unless it has a fixed interval.
+    if (!gridsWithReferenceAxis.has(gridIndex) && (!axis.alignTicks || axis.interval != null)) {
+      gridsWithReferenceAxis.add(gridIndex);
+      return axis;
+    }
+
+    if (axis.alignTicks !== undefined || axis.interval != null) return axis;
+    return { ...axis, alignTicks: true };
+  });
+  return merged;
 }
 
 /** Map the user-facing zero-baseline option to ECharts' inverse `scale` flag. */
