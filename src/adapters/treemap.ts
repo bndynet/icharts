@@ -5,6 +5,7 @@ import type {
   TooltipContextItem,
 } from '../types.js';
 import type { RenderContext } from './index.js';
+import { escapeTooltipHtml } from '../async-tooltip.js';
 import { deepMerge, resolveColors } from '../utils.js';
 import {
   buildTitle,
@@ -64,11 +65,11 @@ function treemapTooltipSyncHtml(
   const name = String(pr.name ?? '');
   const value = pr.value;
   if (value === undefined || value === null || value === '') {
-    return `${marker}${name}`;
+    return `${marker}${escapeTooltipHtml(name)}`;
   }
   const fmt = options.tooltip?.formatValue;
   const display = fmt ? fmt(value as number, name) : String(value);
-  return `${marker}${name}: ${display}`;
+  return `${marker}${escapeTooltipHtml(name)}: ${escapeTooltipHtml(display)}`;
 }
 
 /**

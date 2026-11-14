@@ -86,7 +86,7 @@ container-only layout changes in that fallback environment.
     enabled?: boolean;
     /** Format the tooltip header when using a time x-axis (line/bar/area). */
     dateFormat?: string;
-    /** Format each rendered value (axis-mode, pie slice, sankey/chord node/edge). */
+    /** Format each displayed value as plain text. Use the HTML hooks for markup. */
     formatValue?: (value: number | string, name: string) => string;
     /**
      * Replace the chart's default synchronous tooltip body with custom

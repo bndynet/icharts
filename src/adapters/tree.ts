@@ -6,6 +6,7 @@ import type {
   TreeNodeIconSpec,
 } from '../types.js';
 import type { ChartSetupResult, RenderContext } from './index.js';
+import { escapeTooltipHtml } from '../async-tooltip.js';
 import { sankeyChordParamsToTooltipContext } from '../tooltip-context.js';
 import { getConfig } from '../config.js';
 import { deepMerge, resolveColors } from '../utils.js';
@@ -748,10 +749,10 @@ function treeTooltipSyncHtml(
   const marker = (pr.marker as string) ?? '';
   const name = String(pr.name ?? '');
   const value = pr.value;
-  if (value === undefined) return `${marker}${name}`;
+  if (value === undefined) return `${marker}${escapeTooltipHtml(name)}`;
   const fmt = options.tooltip?.formatValue;
   const display = fmt ? fmt(value as number, name) : value;
-  return `${marker}${name}: ${display}`;
+  return `${marker}${escapeTooltipHtml(name)}: ${escapeTooltipHtml(String(display))}`;
 }
 
 function resolveRoamMode(

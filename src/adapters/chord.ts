@@ -1,5 +1,6 @@
 import type { ChordData, ChordChartOptions } from '../types.js';
 import type { ChartSetupResult, RenderContext } from './index.js';
+import { escapeTooltipHtml } from '../async-tooltip.js';
 import { sankeyChordParamsToTooltipContext } from '../tooltip-context.js';
 import { deepMerge, resolveColorsForNodes } from '../utils.js';
 import {
@@ -18,9 +19,9 @@ function chordTooltipSyncHtml(params: unknown, options: ChordChartOptions): stri
     const d = pr.data as Record<string, unknown>;
     const label = `${d.source} → ${d.target}`;
     const v = fmt ? fmt(d.value as number, label) : d.value;
-    return `${label}: ${v}`;
+    return `${escapeTooltipHtml(label)}: ${escapeTooltipHtml(String(v))}`;
   }
-  return `${pr.name}`;
+  return escapeTooltipHtml(String(pr.name));
 }
 
 /**

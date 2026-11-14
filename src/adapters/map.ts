@@ -4,6 +4,7 @@ import type {
   TooltipContextItem,
 } from '../types.js';
 import type { RenderContext } from './index.js';
+import { escapeTooltipHtml } from '../async-tooltip.js';
 import { deepMerge, resolveColors, hexToRgb } from '../utils.js';
 import { getThemeColors, resolveThemeName } from '../themes/index.js';
 import {
@@ -50,11 +51,11 @@ function mapTooltipSyncHtml(
   const name = String(pr.name ?? '');
   const value = normalizeMapValue(pr.value);
   if (value === '') {
-    return `${marker}${name}`;
+    return `${marker}${escapeTooltipHtml(name)}`;
   }
   const fmt = options.tooltip?.formatValue;
   const display = fmt ? fmt(value, name) : String(value);
-  return `${marker}${name}: ${display}`;
+  return `${marker}${escapeTooltipHtml(name)}: ${escapeTooltipHtml(display)}`;
 }
 
 function resolveVisualMap(

@@ -4,7 +4,7 @@ import type {
   TooltipContextAxis,
   TooltipOptions,
 } from '../../types.js';
-import { createAsyncTooltipFormatter } from '../../async-tooltip.js';
+import { createAsyncTooltipFormatter, escapeTooltipHtml } from '../../async-tooltip.js';
 import type { AsyncTooltipFormatter } from '../../async-tooltip.js';
 import type { RenderContext } from '../index.js';
 import { formatDateByPattern } from './date-utils.js';
@@ -41,10 +41,11 @@ export function formatAxisTooltipSyncHtml(
       const displayVal = tooltip.formatValue
         ? tooltip.formatValue(val as number, item.seriesName ?? '')
         : val;
-      return `${item.marker ?? ''}${item.seriesName ?? ''}: ${displayVal}`;
+      const name = escapeTooltipHtml(item.seriesName ?? '');
+      return `${item.marker ?? ''}${name}: ${escapeTooltipHtml(String(displayVal))}`;
     })
     .join('<br/>');
-  return `${header}<br/>${rows}`;
+  return `${escapeTooltipHtml(header)}<br/>${rows}`;
 }
 
 export function buildAxisTooltipContext(

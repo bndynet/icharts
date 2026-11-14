@@ -5,6 +5,7 @@ import type {
   TooltipContextItem,
 } from '../types.js';
 import type { RenderContext } from './index.js';
+import { escapeTooltipHtml } from '../async-tooltip.js';
 import { deepMerge, resolveColors } from '../utils.js';
 import { getThemeColors, resolveThemeName } from '../themes/index.js';
 import {
@@ -135,7 +136,7 @@ function heatmapTooltipSyncHtml(
   const name = heatmapCellName(coords, data, String(pr.name ?? ''));
   const fmt = options.tooltip?.formatValue;
   const display = fmt ? fmt(Number(coords.value), name) : String(coords.value);
-  return `${marker}${name}: ${display}`;
+  return `${marker}${escapeTooltipHtml(name)}: ${escapeTooltipHtml(display)}`;
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { TooltipContextItem, WordCloudChartOptions, WordCloudData } from '../types.js';
 import type { RenderContext } from './index.js';
+import { escapeTooltipHtml } from '../async-tooltip.js';
 import { deepMerge, resolveColors } from '../utils.js';
 import {
   buildTitle,
@@ -84,7 +85,7 @@ function wordCloudTooltipSyncHtml(
   const marker = ctx.marker ?? '';
   const fmt = options.tooltip?.formatValue;
   const display = fmt ? fmt(ctx.value, ctx.name) : ctx.value;
-  return `${marker}${ctx.name}: ${display}`;
+  return `${marker}${escapeTooltipHtml(ctx.name)}: ${escapeTooltipHtml(String(display))}`;
 }
 
 export function resolveWordCloudOptions(

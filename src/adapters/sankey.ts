@@ -1,5 +1,6 @@
 import type { SankeyData, SankeyChartOptions, SankeyVariant } from '../types.js';
 import type { RenderContext } from './index.js';
+import { escapeTooltipHtml } from '../async-tooltip.js';
 import { sankeyChordParamsToTooltipContext } from '../tooltip-context.js';
 import { deepMerge, resolveColorsForNodes } from '../utils.js';
 import {
@@ -19,9 +20,10 @@ function sankeyTooltipSyncHtml(params: unknown, options: SankeyChartOptions): st
     const data = pr.data as Record<string, unknown>;
     const label = `${data.source} → ${data.target}`;
     const v = fmt ? fmt(data.value as number, label) : data.value;
-    return `${label}: ${v}`;
+    return `${escapeTooltipHtml(label)}: ${escapeTooltipHtml(String(v))}`;
   }
-  return `${params && typeof params === 'object' && 'name' in params ? (params as { name: string }).name : ''}`;
+  const name = params && typeof params === 'object' && 'name' in params ? pr.name : '';
+  return escapeTooltipHtml(String(name));
 }
 
 /** Nodes with no outgoing links (terminal / sink): labels go left so they stay inside the grid. */

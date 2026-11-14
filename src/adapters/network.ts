@@ -6,6 +6,7 @@ import type {
   NetworkVariant,
 } from '../types.js';
 import type { RenderContext } from './index.js';
+import { escapeTooltipHtml } from '../async-tooltip.js';
 import { sankeyChordParamsToTooltipContext } from '../tooltip-context.js';
 import { deepMerge, resolveColors, resolveColorsForNodes } from '../utils.js';
 import {
@@ -401,17 +402,17 @@ function networkTooltipSyncHtml(params: unknown, options: NetworkChartOptions): 
     const d = pr.data as Record<string, unknown>;
     const label = `${d.source} → ${d.target}`;
     const v = d.value;
-    if (v === undefined) return label;
+    if (v === undefined) return escapeTooltipHtml(label);
     const display = fmt ? fmt(v as number, label) : v;
-    return `${label}: ${display}`;
+    return `${escapeTooltipHtml(label)}: ${escapeTooltipHtml(String(display))}`;
   }
   // Node hover. ECharts injects a colored marker bullet via `params.marker`.
   const marker = (pr.marker as string) ?? '';
   const name = String(pr.name ?? '');
   const value = pr.value;
-  if (value === undefined) return `${marker}${name}`;
+  if (value === undefined) return `${marker}${escapeTooltipHtml(name)}`;
   const display = fmt ? fmt(value as number, name) : value;
-  return `${marker}${name}: ${display}`;
+  return `${marker}${escapeTooltipHtml(name)}: ${escapeTooltipHtml(String(display))}`;
 }
 
 export function resolveNetworkOptions(

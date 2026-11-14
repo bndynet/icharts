@@ -577,6 +577,7 @@ export interface CreateAsyncTooltipFormatterOptions {
 
 export interface TooltipOptions {
   enabled?: boolean;
+  /** Format the displayed value as plain text. Use the HTML hooks for markup. */
   formatValue?: (value: number | string, name: string) => string;
   /**
    * Date/time format for the tooltip header when using a time x-axis.

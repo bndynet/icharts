@@ -1,7 +1,7 @@
 import type { CreateAsyncTooltipFormatterOptions } from './types.js';
 
 /**
- * Escape minimal HTML entities for safe inline text (errors, placeholders).
+ * Escape plain text before inserting it into an HTML tooltip.
  */
 export function escapeTooltipHtml(s: string): string {
   return s

@@ -6,6 +6,7 @@ import type {
   ChartEventContext,
   ChartEventType,
 } from './types.js';
+import { escapeTooltipHtml } from './async-tooltip.js';
 
 /**
  * Map ECharts pie `item` tooltip params to {@link TooltipContextItem}.
@@ -94,22 +95,25 @@ export function formatPieTooltipSyncHtml(
   };
   const fmt = options.tooltip?.formatValue;
   const val = (value: number, label: string): string =>
-    fmt ? String(fmt(value, label)) : String(value);
+    escapeTooltipHtml(String(fmt ? fmt(value, label) : value));
   const marker = x.marker ?? '';
+  const name = escapeTooltipHtml(String(x.name));
 
   if (ringsByCategory) {
     const rings = ringsByCategory.get(x.name) ?? [];
     if (rings.length === 0) {
-      return `${marker}${x.name}&nbsp;&nbsp;${val(x.value, x.name)}`;
+      return `${marker}${name}&nbsp;&nbsp;${val(x.value, x.name)}`;
     }
     const rows = rings
-      .map((r) => `${marker}${r.name ?? ''}&nbsp;&nbsp;${val(r.value, x.name)}`)
+      .map((r) => `${marker}${escapeTooltipHtml(r.name ?? '')}&nbsp;&nbsp;${val(r.value, x.name)}`)
       .join('<br/>');
-    return `${x.name}<br/>${rows}`;
+    return `${name}<br/>${rows}`;
   }
 
-  const row = `${marker}${x.name}&nbsp;&nbsp;${val(x.value, x.name)}${percentSuffix(x.percent)}`;
-  const seriesName = isRealSeriesName(x.seriesName) ? x.seriesName : undefined;
+  const row = `${marker}${name}&nbsp;&nbsp;${val(x.value, x.name)}${percentSuffix(x.percent)}`;
+  const seriesName = isRealSeriesName(x.seriesName)
+    ? escapeTooltipHtml(x.seriesName)
+    : undefined;
   return seriesName ? `${seriesName}<br/>${row}` : row;
 }
 

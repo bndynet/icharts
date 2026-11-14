@@ -4,6 +4,7 @@ import type {
   TooltipContextItem,
 } from '../types.js';
 import type { RenderContext } from './index.js';
+import { escapeTooltipHtml } from '../async-tooltip.js';
 import { deepMerge, resolveColors } from '../utils.js';
 import { getThemeColors, resolveThemeName } from '../themes/index.js';
 import {
@@ -84,7 +85,7 @@ function calendarTooltipSyncHtml(
   const marker = (pr.marker as string) ?? '';
   const fmt = options.tooltip?.formatValue;
   const display = fmt ? fmt(Number(coords.value), coords.date) : String(coords.value);
-  return `${marker}${coords.date}: ${display}`;
+  return `${marker}${escapeTooltipHtml(coords.date)}: ${escapeTooltipHtml(display)}`;
 }
 
 /**
