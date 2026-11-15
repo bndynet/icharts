@@ -1,0 +1,89 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createChart } from './api.js';
+
+// Exercise the browser entry's update logic against real ECharts without a
+// canvas by using an SVG instance. This also exposes ECharts' merged option.
+vi.mock('echarts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('echarts')>();
+  return {
+    ...actual,
+    getInstanceByDom: () => undefined,
+    init: (_container: HTMLElement, theme: string) =>
+      actual.init(null, theme, { renderer: 'svg', ssr: true, width: 640, height: 320 }),
+  };
+});
+
+const data = {
+  categories: [1, 2, 3],
+  series: [{ name: 'Count', data: [7, 9, 8] }],
+};
+
+describe('race option updates', () => {
+  it.each(['line', 'bar'] as const)('clears removed %s components and preserves series models', (type) => {
+    const chart = createChart({} as HTMLElement, type, data, {
+      variant: 'race',
+      title: 'Old title',
+      dataZoom: { type: 'inside', xAxisIndex: 0 },
+      toolbox: { feature: { restore: {} } },
+      race: { frameDuration: 420 },
+    });
+    try {
+      const ec = chart.getEChartsInstance();
+      expect(ec.getOption()).toMatchObject({
+        title: [expect.objectContaining({ text: 'Old title' })],
+        dataZoom: [expect.objectContaining({ type: 'inside' })],
+        toolbox: [expect.objectContaining({ feature: { restore: expect.any(Object) } })],
+      });
+
+      const getSeries = () => (ec as unknown as {
+        getModel(): { getSeriesByIndex(index: number): object };
+      }).getModel().getSeriesByIndex(0);
+      const firstSeries = getSeries();
+      const setOption = vi.spyOn(ec, 'setOption');
+
+      chart.update(undefined, { title: undefined, dataZoom: false, toolbox: undefined });
+      expect(ec.getOption()).toMatchObject({ title: [], dataZoom: [], toolbox: [] });
+      expect(setOption.mock.lastCall?.[1]).toEqual({
+        notMerge: false,
+        replaceMerge: ['title', 'dataZoom', 'toolbox'],
+      });
+      expect(getSeries()).toBe(firstSeries);
+
+      chart.update({ ...data, series: [{ name: 'Count', data: [3, 1, 8] }] });
+      expect(setOption.mock.lastCall?.[1]).toBe(false);
+      expect(ec.getOption().animationDurationUpdate).toBe(420);
+      expect(getSeries()).toBe(firstSeries);
+    } finally {
+      chart.dispose();
+    }
+  });
+
+  it('resets removed settings inside the existing line race axes and tooltip', () => {
+    const chart = createChart({} as HTMLElement, 'line', data, {
+      variant: 'race',
+      xAxis: { type: 'value', max: 40 },
+      tooltip: { customHtml: async () => 'Old tooltip' },
+    });
+    try {
+      const ec = chart.getEChartsInstance();
+      expect(ec.getOption()).toMatchObject({
+        xAxis: [expect.objectContaining({ max: 40 })],
+        tooltip: [expect.objectContaining({ formatter: expect.any(Function) })],
+        series: [expect.objectContaining({ endLabel: expect.objectContaining({ show: true }) })],
+      });
+
+      chart.update(undefined, {
+        xAxis: { type: 'value' },
+        tooltip: undefined,
+        race: { showValueLabel: false },
+      });
+      expect(ec.getOption()).toMatchObject({
+        xAxis: [expect.not.objectContaining({ max: 40 })],
+        tooltip: [expect.not.objectContaining({ formatter: expect.any(Function) })],
+        series: [expect.objectContaining({ endLabel: expect.objectContaining({ show: false }) })],
+      });
+    } finally {
+      chart.dispose();
+    }
+  });
+});

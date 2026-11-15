@@ -335,14 +335,14 @@ describe('line adapter', () => {
       }
     });
 
-    it('omits endLabel when race.showValueLabel is false', () => {
+    it('explicitly hides existing end labels during merged race updates', () => {
       const { option } = resolveLineOptions(smallFrame, {
         variant: 'race',
         race: { showValueLabel: false },
       });
       const series = option.series as Record<string, unknown>[];
       for (const s of series) {
-        expect(s.endLabel).toBeUndefined();
+        expect(s.endLabel).toEqual({ show: false });
       }
     });
 

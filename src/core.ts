@@ -28,6 +28,10 @@ import { installSentinel, type SentinelHandle } from './disconnect-sentinel.js';
 import { LegendSelectionController } from './legend-selection.js';
 import { ChartStatusOverlay } from './status-overlay.js';
 
+// Replacing an ancillary component can clear its previous settings without
+// resetting the series models needed for animations between data frames.
+const MERGEABLE_COMPONENTS = ['title', 'legend', 'grid', 'xAxis', 'yAxis', 'tooltip', 'dataZoom', 'toolbox'] as const;
+
 // NOTE: `@echarts-x/custom-word-cloud` + `@echarts-x/custom-liquid-fill`
 // are NOT imported here. Both packages touch `window` / `document` at
 // module-load time, which would break the SSR-safe
@@ -46,6 +50,7 @@ import { ChartStatusOverlay } from './status-overlay.js';
  */
 export class IChart implements IChartInstance {
   private ecInstance: echarts.ECharts;
+  private _appliedComponents: Record<string, unknown> = {};
   private _type: string;
   private _data: ChartData;
   private _options: AnyChartOptions;
@@ -624,7 +629,15 @@ export class IChart implements IChartInstance {
     const legendModeChanged = this._legendSelection.prepare(option, this._options);
     applyConfiguredFontFamilyToOption(option, getConfig().fontFamily);
     this._observeGridRight(option);
-    this.ecInstance.setOption(option, legendModeChanged || (notMerge ?? true));
+    const replaceAll = legendModeChanged || (notMerge ?? true);
+    const replaceMerge = replaceAll ? [] : MERGEABLE_COMPONENTS.filter((key) =>
+      hasRemovedComponentOptions(this._appliedComponents[key], option[key]));
+    if (replaceMerge.length > 0) {
+      this.ecInstance.setOption(option, { notMerge: false, replaceMerge });
+    } else {
+      this.ecInstance.setOption(option, replaceAll);
+    }
+    this._appliedComponents = Object.fromEntries(MERGEABLE_COMPONENTS.map((key) => [key, option[key]]));
     this._legendSelection.render(this._options);
     this._rebindAsyncTooltipDismiss(option);
     this._rebindEvents();
@@ -749,6 +762,26 @@ export class IChart implements IChartInstance {
       this._maxGridRight = right;
     }
   }
+}
+
+function hasRemovedComponentOptions(previous: unknown, next: unknown): boolean {
+  const previousBlocks = Array.isArray(previous) ? previous : [previous];
+  const nextBlocks = next == null ? [] : Array.isArray(next) ? next : [next];
+  return previousBlocks.some((block, index) => hasRemovedOptionField(block, nextBlocks[index]));
+}
+
+function hasRemovedOptionField(previous: unknown, next: unknown): boolean {
+  if (previous == null) return false;
+  if (next === undefined) return true;
+  // Nested arrays (for example category data) are replaced by ECharts as a unit.
+  if (!isOptionRecord(previous) || !isOptionRecord(next)) return false;
+  return Object.keys(previous).some((key) => hasRemovedOptionField(previous[key], next[key]));
+}
+
+function isOptionRecord(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object') return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
 /**

@@ -210,6 +210,8 @@ function resolveLineRaceOptions(
           );
         },
       };
+    } else {
+      s.endLabel = { show: false };
     }
   }
   const bandSeries = buildBandSeries(data, options, colors, xAxisType);

@@ -110,6 +110,7 @@ definitions.
 4. applyConfiguredFontFamilyToOption(option, fontFamily)
 5. _observeGridRight(option)            (race grid.right high-water mark)
 6. ecInstance.setOption(option, notMerge ?? true)
+     (selectively replace components with removed options on merged renders)
 7. _legendSelection.render(options)    (draw background-highlight legend overlay)
 8. _rebindAsyncTooltipDismiss(option)   (off prev `hideTip` listener → on new)
 9. _rebindEvents()                       (off prev options.events wrappers → on new)
@@ -119,6 +120,11 @@ definitions.
 ```
 
 Steps 10–12 are the cleanup lifecycle covered in [§4](#4-oninit-teardown-lifecycle).
+
+On merged renders, the engine uses ECharts `replaceMerge` for generated
+components whose options were removed. This clears stale titles, controls,
+and component settings while preserving animated series models. ECharts still
+merges raw components with matching explicit IDs according to its own rules.
 
 Step 2's `beginColorRender` / `endColorRender` bracket is the engine half of
 the **consistentColors name lease**: the names an adapter resolves (via
@@ -165,7 +171,7 @@ interface ChartSetupResult {
 | `validate(data)` | adapter | every `resolve`, and as a guard before `mergeData` | Confirm the data shape; gate cross-frame merge. |
 | `resolve(...)` | adapter | every `_apply()` | Build the full ECharts `option` (+ optional `onInit` / `notMerge`). Pure: no `echarts.init`, no side effects. |
 | `onInit(instance)` | adapter | after `setOption`, **every** `_apply()` | Side effects on the live instance (listeners, observers, post-init `setOption` merges). May return a `ChartTeardown`. |
-| `notMerge` | adapter | step 5 of `_apply()` | `setOption(option, notMerge ?? true)`. Default `true` (full replace); set `false` to let ECharts animate across successive frames (bar/line `race`). |
+| `notMerge` | adapter | step 6 of `_apply()` | Default `true` (full replace); set `false` to let ECharts animate across successive frames (bar/line `race`). Removed component options can still trigger selective replacement. |
 | `mergeData(prev, next)` | adapter | `update()` only, when **both** frames pass `validate` | Fold a partial patch into the prior frame (gauge / liquid-progress carry `max`/`label` forward). Omitted ⇒ replace wholesale. |
 | `clearOnThemeChange` | adapter | any effective theme change (`setTheme()`, `update({ theme })`, `switchTheme()`) | When `true`, engine calls `instance.clear()` before repainting (wordcloud's custom-series renderer needs it). |
 
