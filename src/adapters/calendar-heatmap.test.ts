@@ -1,3 +1,4 @@
+import { init } from 'echarts';
 import { describe, it, expect } from 'vitest';
 import type { CalendarHeatmapData, TooltipContext } from '../types.js';
 import { isCalendarHeatmapData } from '../types.js';
@@ -68,6 +69,32 @@ describe('calendar heatmap adapter', () => {
     );
     const calendar = option.calendar as Record<string, unknown>;
     expect(calendar.range).toEqual(['2024-12-30', '2025-01-02']);
+  });
+
+  it('keeps the chronologically latest cell in range with mixed date formats', () => {
+    const dates = ['2025-2-1', '2024/12/31', '2025-10-1'];
+    const data = dates.map((date, index) => ({ date, value: index + 1 }));
+    const option = resolveCalendarHeatmapOptions(data, {});
+    expect(option.calendar).toMatchObject({ range: ['2024/12/31', '2025-10-1'] });
+    expect(option.series).toMatchObject([{ data: [['2025-2-1', 1], ['2024/12/31', 2], ['2025-10-1', 3]] }]);
+
+    const chart = init(null, undefined, { renderer: 'svg', ssr: true, width: 640, height: 280 });
+    try {
+      chart.setOption(option);
+      const points = data.map(({ date, value }) => chart.convertToPixel({ seriesIndex: 0 }, [date, value]));
+      expect(points.every((point) => point.every(Number.isFinite))).toBe(true);
+      expect(points[2][0]).toBeGreaterThan(points[0][0]);
+    } finally {
+      chart.dispose();
+    }
+  });
+
+  it('ignores unparseable dates when inferring a year', () => {
+    const option = resolveCalendarHeatmapOptions(
+      [{ date: '0000-invalid', value: 1 }, { date: '2025/2/1', value: 2 }],
+      {},
+    );
+    expect(option.calendar).toMatchObject({ range: 2025 });
   });
 
   it('emits structural calendar label config (no color fields)', () => {

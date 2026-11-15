@@ -1,3 +1,4 @@
+import { time as echartsTime } from 'echarts';
 import type {
   CalendarHeatmapData,
   CalendarHeatmapChartOptions,
@@ -37,15 +38,24 @@ function resolveRange(
   options: CalendarHeatmapChartOptions,
 ): number | string | [string, string] {
   if (options.range !== undefined) return options.range;
-  const dates = data
-    .map((c) => c.date)
-    .filter((d): d is string => typeof d === 'string' && d.length >= 4)
-    .sort();
-  if (dates.length === 0) return new Date().getFullYear();
-  const first = dates[0];
-  const last = dates[dates.length - 1];
-  if (first.slice(0, 4) === last.slice(0, 4)) return Number(first.slice(0, 4));
-  return [first, last];
+  // Match the calendar coordinate system's parsing and local year boundary.
+  let first: { input: string; timestamp: number; year: number } | undefined;
+  let last: typeof first;
+  for (const cell of data) {
+    if (typeof cell.date !== 'string') continue;
+    const parsed = echartsTime.parse(cell.date);
+    const timestamp = parsed.getTime();
+    if (!Number.isFinite(timestamp)) continue;
+    if (!first || timestamp < first.timestamp) {
+      first = { input: cell.date, timestamp, year: parsed.getFullYear() };
+    }
+    if (!last || timestamp > last.timestamp) {
+      last = { input: cell.date, timestamp, year: parsed.getFullYear() };
+    }
+  }
+
+  if (!first || !last) return new Date().getFullYear();
+  return first.year === last.year ? first.year : [first.input, last.input];
 }
 
 /** Unpack ECharts calendar-heatmap `params.value` (`[date, value]`). */

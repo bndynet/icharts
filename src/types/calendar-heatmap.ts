@@ -10,7 +10,7 @@ import type { ChartData } from './instance.js';
 /**
  * A single calendar heatmap cell — one value for a given date.
  *
- * `date` is any dayjs/date-parseable string (use `YYYY-MM-DD` for clarity);
+ * `date` is a date string accepted by ECharts (use `YYYY-MM-DD` for clarity);
  * `value` drives the visualMap color and the tooltip magnitude.
  */
 export interface CalendarHeatmapCell {
