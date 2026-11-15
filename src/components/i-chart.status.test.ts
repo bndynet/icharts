@@ -56,6 +56,28 @@ describe('<i-chart> status slots', () => {
     expect(chart.getChartInstance()).toBeNull();
   });
 
+  it('restores the global status renderer on reconnect before the first data frame', async () => {
+    const cleanup = vi.fn();
+    const renderer = vi.fn((_status: unknown, layer: HTMLElement) => {
+      layer.textContent = 'Loading from app shell';
+      return cleanup;
+    });
+    configure({ statusRenderer: renderer });
+    const chart = document.createElement('i-chart') as IChartElement;
+    chart.status = { type: 'loading' };
+    document.body.append(chart);
+    await chart.updateComplete;
+
+    chart.remove();
+    expect(cleanup).toHaveBeenCalledOnce();
+    document.body.append(chart);
+    await chart.updateComplete;
+
+    expect(renderer).toHaveBeenCalledTimes(2);
+    expect(chart.shadowRoot?.textContent).toContain('Loading from app shell');
+    expect(chart.getChartInstance()).toBeNull();
+  });
+
   it('keeps a matching named slot ahead of the global renderer', async () => {
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);
     if (!customElements.get('i-chart')) customElements.define('i-chart', IChartElement);

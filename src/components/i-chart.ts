@@ -159,28 +159,32 @@ export class IChartElement extends LitElement {
     `;
   }
 
-  override firstUpdated(): void {
-    this.renderChart(true);
-  }
-
   override connectedCallback(): void {
     super.connectedCallback();
     if (typeof window !== 'undefined') {
       window.addEventListener('ichartconfigchange', this.globalConfigChangeListener);
     }
+    // Lit does not request an update for a reconnect with unchanged properties.
+    if (this.hasUpdated) this.requestUpdate();
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    if (!this.engine && changed.has('options') && 'status' in this.options) {
+      this.engineStatus = this.options.status ?? { type: 'ready' };
+    }
   }
 
   override updated(changed: PropertyValues): void {
+    if (!this.isConnected) return;
+
     if (
+      !this.statusContainer ||
       changed.has('type') ||
       changed.has('data') ||
       changed.has('options')
     ) {
-      // Skip the very first update — handled by firstUpdated
-      const firstTypeUpdate = changed.has('type') && !changed.get('type') && this.engine === null;
-      if (!firstTypeUpdate) this.renderChart(changed.has('options'));
-    }
-    if (changed.has('status')) {
+      this.renderChart(changed.has('options'));
+    } else if (changed.has('status')) {
       const status = this.currentStatus();
       this.engine?.setStatus(status);
       this.engineStatus = status;
@@ -220,8 +224,10 @@ export class IChartElement extends LitElement {
     }
 
     if (!this.engine) {
-      this.engine = new IChart(container, this.type, this.data, this.optionsWithStatusRenderer());
-      this.engine.setStatus(this.currentStatus());
+      this.engine = new IChart(container, this.type, this.data, {
+        ...this.optionsWithStatusRenderer(),
+        status: this.currentStatus(),
+      });
     } else {
       this.engine.setType(this.type);
       this.engine.update(
