@@ -439,6 +439,7 @@ export class IChart implements IChartInstance {
       // shared an existing instance, detach only the handlers it installed.
       if (disposeInstance) {
         this._boundEvents = [];
+        this._invalidateAsyncTooltip();
         this._asyncTooltipDismiss = null;
         this.ecInstance.dispose();
       } else {
@@ -705,9 +706,8 @@ export class IChart implements IChartInstance {
    * `customHtml` calls *within* a single tooltip session — next hover
    * re-fetches fresh data.
    *
-   * Idempotent across repeated `_apply()` calls: we detach the previous
-   * formatter's listener before attaching the new one, so re-renders
-   * (`update()`, `setTheme()`, `resize()`) never stack listeners.
+   * Idempotent across repeated `_apply()` calls: we detach and invalidate
+   * the previous formatter before attaching the new one.
    */
   private _rebindAsyncTooltipDismiss(option: unknown): void {
     const next = extractAsyncTooltipDismiss(option);
@@ -719,9 +719,18 @@ export class IChart implements IChartInstance {
     if (this._asyncTooltipDismiss && typeof ec.off === 'function') {
       ec.off('hideTip', this._asyncTooltipDismiss);
     }
+    this._invalidateAsyncTooltip();
     this._asyncTooltipDismiss = next;
     if (next && typeof ec.on === 'function') {
       ec.on('hideTip', next);
+    }
+  }
+
+  private _invalidateAsyncTooltip(): void {
+    try {
+      this._asyncTooltipDismiss?.();
+    } catch {
+      // A user-supplied formatter's dismiss must not interrupt chart cleanup.
     }
   }
 

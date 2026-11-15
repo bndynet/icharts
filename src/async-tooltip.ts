@@ -68,7 +68,7 @@ export interface AsyncTooltipFormatter {
     callback?: (ticket: string, html: string | HTMLElement | HTMLElement[]) => void,
   ): string;
   /**
-   * Drop every cached and in-flight tooltip HTML this formatter holds. The
+   * Drop cached HTML and prevent pending loads from calling back. The
    * engine wires this to ECharts' `hideTip` event so the cache only lives
    * for a single tooltip session — the next hover always re-fetches fresh
    * data, while rapid cursor motion within a single session still dedupes
@@ -100,8 +100,8 @@ export interface AsyncTooltipFormatter {
  *   - **`hideTip`** — `IChart._apply()` registers a listener that calls
  *     `formatter.dismiss()`, so each new tooltip session re-fetches fresh
  *     data (cache only deduplicates *within* a session).
- *   - **Adapter re-resolve** — every `chart.update()` / `setTheme()` /
- *     `resize()` rebuilds the formatter closure with a fresh empty cache.
+ *   - **Formatter replacement or chart disposal** — the engine dismisses
+ *     the previous formatter so pending requests cannot repaint the chart.
  *
  * Pass `cacheKey: false` in {@link CreateAsyncTooltipFormatterOptions} to
  * disable caching entirely when the async result genuinely varies across
@@ -140,12 +140,8 @@ export function createAsyncTooltipFormatter(
   // fresh cache. That self-clears stale data on chart updates.
   const resolved = new Map<string, string>();
   const inflight = new Map<string, Promise<string>>();
-  // Bumped on every `dismiss()`. Each in-flight `customHtml` task closes
-  // over the generation it started in and only commits its result to
-  // `resolved` if the generation hasn't advanced. Without this guard, a
-  // slow load that resolves AFTER the user leaves the chart would write
-  // its result back into the cache (post-`clear()`), and the next
-  // hover would serve that stale HTML instead of re-fetching.
+  // Bumped on `dismiss()`. A previous session cannot update the cache or
+  // call ECharts back, even when ECharts reuses a ticket for the same item.
   let generation = 0;
 
   const wrap = (syncHtml: string, extra: string): string => {
@@ -167,6 +163,7 @@ export function createAsyncTooltipFormatter(
   };
 
   const formatter = ((params, asyncTicket, callback) => {
+    const myGen = generation;
     const syncHtml = options.formatSync(params);
     const key = keyFn ? keyFn(params) : null;
 
@@ -196,7 +193,6 @@ export function createAsyncTooltipFormatter(
       // Invoke customHtml synchronously so dedupe is robust no matter how
       // tightly the caller fires repeat invocations — `Promise.resolve(v)`
       // evaluates v on the current tick.
-      const myGen = generation;
       task = Promise.resolve(options.customHtml(params))
         .then(
           (extra) => wrap(syncHtml, extra),
@@ -213,13 +209,13 @@ export function createAsyncTooltipFormatter(
           }
           return html;
         });
-      if (key !== null) {
+      if (key !== null && myGen === generation) {
         inflight.set(key, task);
       }
     }
 
     void task.then((html) => {
-      callback(asyncTicket, html);
+      if (myGen === generation) callback(asyncTicket, html);
     });
 
     return `<span style="opacity:.75">${escapeTooltipHtml(placeholder)}</span>`;

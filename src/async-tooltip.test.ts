@@ -359,6 +359,28 @@ describe('createAsyncTooltipFormatter', () => {
       expect(() => formatter.dismiss()).not.toThrow();
     });
 
+    it.each([undefined, false] as const)('ignores the older result when a ticket is reused (cacheKey: %s)', async (cacheKey) => {
+      const pending: Array<(s: string) => void> = [];
+      const formatter = createAsyncTooltipFormatter({
+        formatSync: () => '',
+        customHtml: () => new Promise((resolve) => { pending.push(resolve); }),
+        cacheKey,
+      });
+      const params = { seriesIndex: 0, dataIndex: 0, name: 'A' };
+      const callback = vi.fn();
+
+      formatter(params, 'same-ticket', callback);
+      formatter.dismiss();
+      formatter(params, 'same-ticket', callback);
+
+      pending[1]('current session');
+      await flushAsync();
+      pending[0]('previous session');
+      await flushAsync();
+
+      expect(callback).toHaveBeenCalledExactlyOnceWith('same-ticket', expect.stringContaining('current session'));
+    });
+
     it('clears every cached key in one call (whole-session semantics)', async () => {
       const customHtml = vi.fn(async (p: unknown) => `EXTRA(${(p as { name: string }).name})`);
       const formatter = createAsyncTooltipFormatter({

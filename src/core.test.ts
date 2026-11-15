@@ -684,7 +684,9 @@ describe('IChart engine — async tooltip dismiss wiring', () => {
     expect(ec.on).toHaveBeenCalledTimes(1);
     expect(ec.on.mock.calls[0][0]).toBe('hideTip');
     expect(ec.on.mock.calls[0][1]).toBe(dismiss);
+    expect(dismiss).not.toHaveBeenCalled();
     chart.dispose();
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
   it('re-binds on each _apply() with off-then-on (no listener stacking)', () => {
@@ -719,10 +721,13 @@ describe('IChart engine — async tooltip dismiss wiring', () => {
     expect(ec.off).toHaveBeenCalledTimes(1);
     expect(ec.off.mock.calls[0][0]).toBe('hideTip');
     expect(ec.off.mock.calls[0][1]).toBe(first);
+    expect(first).toHaveBeenCalledTimes(1);
     expect(ec.on).toHaveBeenCalledTimes(2);
     expect(ec.on.mock.calls[1][1]).toBe(second);
+    expect(second).not.toHaveBeenCalled();
 
     chart.dispose();
+    expect(second).toHaveBeenCalledTimes(1);
   });
 
   it('skips wiring when tooltip.formatter is missing or has no dismiss method', () => {
