@@ -14,7 +14,8 @@ import type { ChartData } from './instance.js';
 
 export interface XYDataSeries {
   name: string;
-  data: number[];
+  /** One value per category. Use `null` to mark a missing observation. */
+  data: (number | null)[];
 }
 
 export interface XYData {

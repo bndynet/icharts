@@ -347,12 +347,13 @@ export interface TooltipContextAxis {
   /** One entry per series at this axis position. */
   series: Array<{
     name: string;
-    value: number | string;
+    /** The Y value, or `null` for an explicitly missing observation. */
+    value: number | string | null;
     /**
-     * Original ECharts value. For a value-axis XY point this is `[x, y]`;
-     * for category/time data it is normally the y scalar.
+     * Original ECharts value. For a continuous-axis XY point this is `[x, y]`;
+     * for a category axis it is normally the Y scalar.
      */
-    rawValue?: number | string | [string | number, string | number];
+    rawValue?: number | string | null | [string | number, string | number | null];
     marker?: string;
     /**
      * Resolved hex/rgb color of this series at the current axis position —

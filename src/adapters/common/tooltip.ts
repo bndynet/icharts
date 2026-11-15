@@ -38,9 +38,9 @@ export function formatAxisTooltipSyncHtml(
     .map((p: unknown) => {
       const item = p as { marker?: string; seriesName?: string; value?: unknown };
       const val = Array.isArray(item.value) ? (item.value as [unknown, unknown])[1] : item.value;
-      const displayVal = tooltip.formatValue
-        ? tooltip.formatValue(val as number, item.seriesName ?? '')
-        : val;
+      let displayVal = val;
+      if (val === null) displayVal = '-';
+      else if (tooltip.formatValue) displayVal = tooltip.formatValue(val as number | string, item.seriesName ?? '');
       const name = escapeTooltipHtml(item.seriesName ?? '');
       return `${item.marker ?? ''}${name}: ${escapeTooltipHtml(String(displayVal))}`;
     })
@@ -84,7 +84,7 @@ export function buildAxisTooltipContext(
     const val = Array.isArray(item.value) ? (item.value as [unknown, unknown])[1] : item.value;
     return {
       name: item.seriesName ?? '',
-      value: val as number | string,
+      value: val as number | string | null,
       rawValue,
       marker: item.marker,
       color: typeof item.color === 'string' ? item.color : undefined,
@@ -103,13 +103,13 @@ export function buildAxisTooltipContext(
 
 function normalizeTooltipRawValue(
   value: unknown,
-): number | string | [string | number, string | number] | undefined {
-  if (typeof value === 'number' || typeof value === 'string') return value;
+): TooltipContextAxis['series'][number]['rawValue'] {
+  if (value === null || typeof value === 'number' || typeof value === 'string') return value;
   if (
     Array.isArray(value) &&
     value.length >= 2 &&
     (typeof value[0] === 'number' || typeof value[0] === 'string') &&
-    (typeof value[1] === 'number' || typeof value[1] === 'string')
+    (value[1] === null || typeof value[1] === 'number' || typeof value[1] === 'string')
   ) {
     return [value[0], value[1]];
   }
@@ -216,8 +216,8 @@ export function buildTooltip(
 
   if (tooltip.formatValue) {
     const fn = tooltip.formatValue;
-    result.valueFormatter = (value: number | string) =>
-      fn(value as number, '');
+    result.valueFormatter = (value: number | string | null) =>
+      value === null ? '-' : fn(value, '');
   }
 
   if (isTimeAxis && tooltip.dateFormat) {

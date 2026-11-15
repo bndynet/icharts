@@ -165,7 +165,7 @@ function resolveLineRaceOptions(
   const grid = buildGrid(options, { names: seriesNames });
   if (options.grid?.right === undefined && showValueLabel) {
     const labels = data.series.map((s) =>
-      formatRaceLineLabel(s.name, s.data[s.data.length - 1] as number | null | undefined),
+      formatRaceLineLabel(s.name, s.data[s.data.length - 1]),
     );
     grid.right = resolveRaceLabelHeadroom(labels, ctx);
   }
@@ -358,7 +358,8 @@ function buildBandSeries(
       const secondValue = second.data[i];
       const x = xAxisType === 'category' ? i : xValues[i];
 
-      if (!Number.isFinite(firstValue) || !Number.isFinite(secondValue)) {
+      if (firstValue === null || secondValue === null ||
+          !Number.isFinite(firstValue) || !Number.isFinite(secondValue)) {
         commitSegment();
         continue;
       }

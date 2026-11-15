@@ -16,6 +16,11 @@ Shared `XYData` shape (aliases: `LineData`, `BarData`, `AreaData`). Options: `XY
 
 Line, bar, and area share the same runtime shape. The library exports `LineData`, `BarData`, and `AreaData` aliases for `XYData` so call sites and adapters can declare intent explicitly.
 
+Use `null` at a supplied category to mark a missing observation. A line or
+area series leaves a gap there by default, and a bar series omits that bar.
+Use `0` when the observed value is zero. Callers supply any categories where
+they want to show an explicit gap.
+
 ### Time axis
 
 Pass date strings or timestamps as `categories` to select a continuous time
@@ -63,9 +68,10 @@ createChart(el, 'line', waveform, {
 segments are flattened to plain text on value/time axes because ECharts chooses
 their tick values at render time; plain string formatting works normally.
 
-For axis tooltips, `ctx.series[i].value` remains the y value for compatibility.
-`ctx.series[i].rawValue` preserves the original ECharts value; on a numeric
-value axis it is the `[x, y]` pair, which is useful for unit-aware formatting.
+For axis tooltips, `ctx.series[i].value` is the Y value, which can be `null`.
+`ctx.series[i].rawValue` preserves the original ECharts value, including the
+`[x, y]` pair on a time or numeric X axis. The built-in tooltip represents a
+missing observation with `-` when ECharts includes it in the hover result.
 
 ### Dual Y axes
 
