@@ -230,6 +230,10 @@ Guarantees:
 - **Returning nothing is fine.** `void` ⇒ the engine stores `null`; there's
   simply nothing to clean up that pass.
 
+Headless `renderChartToSVGString()` calls `onInit()` once after `setOption()`.
+Any returned teardown runs before the ECharts instance is disposed, including
+when SVG generation throws. A teardown error leaves the render outcome intact.
+
 ### Canonical implementation — `src/adapters/pie.ts`
 
 Pie's adaptive layout reads the live canvas size and re-flows on container
@@ -262,8 +266,8 @@ theme's closure) and on dispose. No instance state, no polling.
 
 - Create observers / listeners / timers inside `onInit`.
 - `return () => { /* disconnect / removeEventListener / clearInterval */ }`.
-- Guard every browser global with `typeof X !== 'undefined'` and early-return
-  a `void` teardown on the server.
+- Guard every browser global with `typeof X !== 'undefined'` and return early
+  when the effect requires a browser. Server-safe effects may return a teardown.
 - Call `applyConfiguredFontFamilyToOption(payload, getConfig().fontFamily)`
   before any **runtime** `chart.setOption(payload, ...)` you issue from inside
   `onInit` / an observer callback — the engine only injects font-family on the
@@ -331,9 +335,8 @@ The lifecycle contract is what keeps `@bndynet/icharts/core` SSR-safe:
 - `resolve()` is pure and synchronous — `renderChartToSVGString` runs the full
   adapter pipeline headlessly with no DOM.
 - All browser-touching work is deferred into `onInit` (a callback that only
-  runs against a live instance) and guarded with `typeof`. On the server
-  `onInit` either isn't invoked (SSR render disposes immediately) or its
-  guards early-return a `void` teardown.
+  runs against a live instance) and guarded with `typeof`. The server invokes
+  the hook on a headless instance, so browser-only work must return early.
 - Nothing reachable from `core.ts` references `window` / `document` /
   `ResizeObserver` / etc. at module top level.
 

@@ -18,7 +18,8 @@
  * renders charts on the server".
  */
 
-import { describe, it, expect } from 'vitest';
+import type { ECharts } from 'echarts';
+import { describe, it, expect, vi } from 'vitest';
 import {
   renderChartToSVGString,
   type RenderChartToSVGStringOptions,
@@ -353,6 +354,49 @@ describe('renderChartToSVGString — argument guards', () => {
 });
 
 describe('renderChartToSVGString — engine cleanup contract', () => {
+  it.each([
+    { renderFails: false, teardownFails: false },
+    { renderFails: true, teardownFails: false },
+    { renderFails: false, teardownFails: true },
+    { renderFails: true, teardownFails: true },
+  ])('runs adapter teardown before disposal (renderFails=$renderFails, teardownFails=$teardownFails)', ({
+    renderFails,
+    teardownFails,
+  }) => {
+    let chart: ECharts | undefined;
+    let isDisposedDuringTeardown: boolean | undefined;
+    const renderError = new Error('intentional SVG generation failure');
+    const teardown = vi.fn((instance: ECharts) => {
+      // A teardown can still use the live instance, e.g. to remove listeners.
+      isDisposedDuringTeardown = Boolean(instance.isDisposed());
+      if (teardownFails) throw new Error('intentional teardown failure');
+    });
+    const type = `ssr-teardown-${renderFails}-${teardownFails}`;
+    registerAdapter(type, {
+      validate: () => true,
+      resolve: () => ({
+        option: { series: [] },
+        onInit: (instance) => {
+          chart = instance;
+          if (renderFails) {
+            vi.spyOn(instance, 'renderToSVGString').mockImplementationOnce(() => { throw renderError; });
+          }
+          return () => teardown(instance);
+        },
+      }),
+    });
+
+    const render = () => renderChartToSVGString(type, lineData, { width: 400, height: 300 });
+    if (renderFails) {
+      expect(render).toThrow(renderError);
+    } else {
+      expect(render()).toMatch(/^<svg/);
+    }
+    expect(teardown).toHaveBeenCalledOnce();
+    expect(isDisposedDuringTeardown).toBe(false);
+    expect(chart?.isDisposed()).toBe(true);
+  });
+
   it('disposes the headless instance even when the adapter throws', () => {
     // Custom adapter that always throws during resolve. If we leak the
     // ECharts instance on the error path, this loop would either throw

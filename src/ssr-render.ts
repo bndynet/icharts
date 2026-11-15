@@ -46,7 +46,7 @@
 
 import * as echarts from 'echarts';
 import type { ChartData, AnyChartOptions } from './types.js';
-import { resolveEChartsOption } from './adapters/index.js';
+import { resolveEChartsOption, type ChartTeardown } from './adapters/index.js';
 import { applyConfiguredFontFamilyToOption } from './adapters/common/font-family.js';
 import { getConfig } from './config.js';
 import { ensureThemesRegistered, resolveThemeName } from './themes/index.js';
@@ -113,8 +113,8 @@ export interface RenderChartToSVGStringOptions {
  *     for a native canvas dependency they may not need.
  *
  * The underlying ECharts instance is created and `dispose()`d entirely
- * inside this function (`try`/`finally`), so calling this in a hot
- * request loop doesn't leak engine resources.
+ * inside this function (`try`/`finally`). Any cleanup returned by the
+ * adapter's `onInit()` runs before the instance is disposed.
  *
  * **Plugin-backed chart types.** `liquidprogress` requires the
  * `@echarts-x/custom-liquid-fill` plugin to be registered with the
@@ -224,6 +224,7 @@ export function renderChartToSVGString(
     locale: ssr.locale,
   });
 
+  let teardown: ChartTeardown | void = undefined;
   try {
     const { option, onInit, notMerge } = resolveEChartsOption(
       type,
@@ -246,12 +247,15 @@ export function renderChartToSVGString(
     // when DOM-only APIs are missing (`ResizeObserver`, `getDom()` on
     // a headless instance) — every built-in adapter already does, and
     // the SSR fallbacks listed in the JSDoc above are the trade-offs.
-    onInit?.(ec);
+    teardown = onInit?.(ec);
     return ec.renderToSVGString({ useViewBox: ssr.useViewBox });
   } finally {
-    // Always dispose, even on a thrown adapter / setOption — leaving
-    // a headless ECharts instance alive in a request handler would
-    // accumulate across calls and silently drift memory.
-    ec.dispose();
+    try {
+      if (typeof teardown === 'function') teardown();
+    } catch {
+      // Match browser teardown behavior and preserve the render result or error.
+    } finally {
+      ec.dispose();
+    }
   }
 }
