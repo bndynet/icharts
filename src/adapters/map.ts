@@ -16,6 +16,7 @@ import {
   resolveAppendToBody,
   resolveTooltipPosition,
 } from './common/index.js';
+import { getFiniteVisualMapExtent } from './common/visual-map.js';
 
 function normalizeMapValue(
   value: unknown,
@@ -65,15 +66,11 @@ function resolveVisualMap(
   const cfg = options.visualMap;
   if (cfg?.show === false) return undefined;
 
-  const numericValues = data
-    .map((d) => d.value)
-    .filter((v): v is number => Number.isFinite(v));
+  const extent = getFiniteVisualMapExtent(data.map((d) => d.value));
   // Auto-enable visualMap when the dataset has numeric values, even if the
   // caller only provides required map options (`mapName`).
-  if (!cfg && numericValues.length === 0) return undefined;
-
-  const minValue = numericValues.length > 0 ? Math.min(...numericValues) : 0;
-  const maxValue = numericValues.length > 0 ? Math.max(...numericValues) : 0;
+  if (!cfg && !extent) return undefined;
+  const [minValue, maxValue] = extent ?? [0, 0];
   const defaultBaseColor = resolveColors(['__map_visual__'], options)[0];
   const surface = getThemeColors(resolveThemeName(options.theme)).surface;
   const baseRgb = parseRgbTuple(defaultBaseColor);

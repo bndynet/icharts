@@ -120,6 +120,20 @@ describe('heatmap adapter', () => {
     expect(vm.itemHeight).toBe(90);
   });
 
+  it('finds the visualMap bounds for a 500 × 500 grid', () => {
+    const side = 500;
+    const categories = Array.from({ length: side }, (_, index) => index);
+    const data = Array.from({ length: side * side }, (_, index) => ({
+      x: index % side,
+      y: Math.floor(index / side),
+      value: index - 10,
+    }));
+    const option = resolveHeatmapOptions({ xCategories: categories, yCategories: categories, data }, {});
+
+    expect(option.visualMap).toMatchObject({ min: -10, max: 249989 });
+    expect(getSeries(option).data).toHaveLength(250000);
+  });
+
   it('orders visualMap end labels [max, min] (ECharts convention)', () => {
     const option = resolveHeatmapOptions(sample, {});
     const vm = option.visualMap as Record<string, unknown>;

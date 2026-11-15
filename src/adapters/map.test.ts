@@ -250,6 +250,13 @@ describe('map adapter', () => {
     expect(option.visualMap).toBeUndefined();
   });
 
+  it('finds the visualMap bounds for a large set of regions', () => {
+    const data = Array.from({ length: 250000 }, (_, value) => ({ name: String(value), value }));
+    const option = resolveMapOptions(data, { mapName: 'demo-map' });
+
+    expect(option.visualMap).toMatchObject({ min: 0, max: 249999 });
+  });
+
   it('uses one default area color when visualMap is not active', () => {
     const option = resolveMapOptions(sample, {
       mapName: 'demo-map',

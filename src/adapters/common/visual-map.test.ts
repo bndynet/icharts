@@ -49,3 +49,16 @@ describe('buildVisualMap — theme tokens', () => {
     }
   });
 });
+
+describe('buildVisualMap — finite bounds', () => {
+  it('ignores non-finite values and applies an explicit bound', () => {
+    const values = [NaN, -Infinity, -5, 10, Infinity];
+    expect(buildVisualMap(values, { max: 12 }, '#3b82f6', 'vertical')).toMatchObject({ min: -5, max: 12 });
+  });
+
+  it('omits an automatic visualMap without finite values and preserves explicit config', () => {
+    const values = [NaN, Infinity, -Infinity];
+    expect(buildVisualMap(values, undefined, '#3b82f6', 'vertical')).toBeUndefined();
+    expect(buildVisualMap(values, {}, '#3b82f6', 'vertical')).toMatchObject({ min: 0, max: 0 });
+  });
+});

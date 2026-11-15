@@ -48,6 +48,18 @@ export interface VisualMapOptions {
   inRangeColors?: string[];
 }
 
+/** Find the domain without passing every value as a function argument. */
+export function getFiniteVisualMapExtent(values: Iterable<number>): [number, number] | undefined {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (!Number.isFinite(value)) continue;
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+  return min === Infinity ? undefined : [min, max];
+}
+
 /**
  * Build a continuous visualMap option from a list of numeric values.
  *
@@ -81,11 +93,9 @@ export function buildVisualMap(
 ): Record<string, unknown> | undefined {
   if (cfg?.show === false) return undefined;
 
-  const numericValues = values.filter((v): v is number => Number.isFinite(v));
-  if (!cfg && numericValues.length === 0) return undefined;
-
-  const minValue = numericValues.length > 0 ? Math.min(...numericValues) : 0;
-  const maxValue = numericValues.length > 0 ? Math.max(...numericValues) : 0;
+  const extent = getFiniteVisualMapExtent(values);
+  if (!cfg && !extent) return undefined;
+  const [minValue, maxValue] = extent ?? [0, 0];
 
   const surface = themeColors?.surface ?? '#ffffff';
   const baseRgb = parseRgbTuple(baseColor);
