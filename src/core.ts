@@ -27,6 +27,13 @@ import { chartRegistry } from './registry.js';
 import { installSentinel, type SentinelHandle } from './disconnect-sentinel.js';
 import { LegendSelectionController } from './legend-selection.js';
 import { ChartStatusOverlay } from './status-overlay.js';
+import {
+  captureNativeInteractions,
+  nativeInteractionReset,
+  preserveNativeInteractions,
+  type NativeInteractionReset,
+  type NativeInteractionSnapshot,
+} from './native-interactions.js';
 
 // Replacing an ancillary component can clear its previous settings without
 // resetting the series models needed for animations between data frames.
@@ -305,6 +312,7 @@ export class IChart implements IChartInstance {
       maxGridRight: this._maxGridRight,
     };
     const restoreSelection = this._legendSelection.captureSelection();
+    const nativeState = captureNativeInteractions(this.ecInstance, this._appliedComponents);
 
     try {
       this._type = type;
@@ -316,7 +324,10 @@ export class IChart implements IChartInstance {
         this._explicitTheme = input.theme.pin;
         this._applyThemeName(input.theme.name);
       }
-      this._apply(ctx, resolved);
+      this._apply(ctx, resolved, false, {
+        state: previous.type === type ? nativeState : {},
+        reset: nativeInteractionReset(previous.options, input.optionsPatch),
+      });
     } catch (error) {
       this._type = previous.type;
       this._data = previous.data;
@@ -327,7 +338,7 @@ export class IChart implements IChartInstance {
       restoreSelection();
       try {
         this._applyThemeName(previous.activeTheme);
-        this._apply(undefined, undefined, true);
+        this._apply(undefined, undefined, true, { state: nativeState });
       } catch {
         // ECharts can fail after changing its own model. Keep the last
         // accepted chart input and expose the original render error.
@@ -664,7 +675,14 @@ export class IChart implements IChartInstance {
     }
   }
 
-  private _apply(ctx?: RenderContext, resolved = this._resolve(ctx), replacePrevious = false): void {
+  private _apply(
+    ctx?: RenderContext,
+    resolved = this._resolve(ctx),
+    replacePrevious = false,
+    interaction: { state: NativeInteractionSnapshot; reset?: NativeInteractionReset } = {
+      state: captureNativeInteractions(this.ecInstance, this._appliedComponents),
+    },
+  ): void {
     const { option, onInit, notMerge } = resolved;
     const legendModeChanged = this._legendSelection.prepare(option, this._options);
     applyConfiguredFontFamilyToOption(option, getConfig().fontFamily);
@@ -672,10 +690,11 @@ export class IChart implements IChartInstance {
     const replaceAll = replacePrevious || legendModeChanged || (notMerge ?? true);
     const replaceMerge = replaceAll ? [] : MERGEABLE_COMPONENTS.filter((key) =>
       hasRemovedComponentOptions(this._appliedComponents[key], option[key]));
+    const outgoing = preserveNativeInteractions(option, interaction.state, interaction.reset ?? {}, replaceAll);
     if (replaceMerge.length > 0) {
-      this.ecInstance.setOption(option, { notMerge: false, replaceMerge });
+      this.ecInstance.setOption(outgoing, { notMerge: false, replaceMerge });
     } else {
-      this.ecInstance.setOption(option, replaceAll);
+      this.ecInstance.setOption(outgoing, replaceAll);
     }
     this._appliedComponents = Object.fromEntries(MERGEABLE_COMPONENTS.map((key) => [key, option[key]]));
     this._legendSelection.render(this._options);

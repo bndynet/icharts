@@ -71,6 +71,10 @@ the chart. Set `autoResize: false` in options to manage calls to `resize()`
 yourself. Browsers without `ResizeObserver` use a window-resize fallback, so
 call `chart.resize()` after a container-only layout change in those browsers.
 
+Native legend visibility and zoom survive resize, data updates, and theme
+changes. Pass a new `dataZoom` setting or set `echarts.legend.selected` in
+`chart.update()` to replace the corresponding user selection.
+
 ### Loading, empty, and error states
 
 Set an initial state in the chart options or change it on the instance. The
