@@ -150,8 +150,8 @@ describe('line adapter', () => {
         } as Parameters<CustomSeriesRenderItem>[1],
       ) as unknown as { shape: { points: number[][] }; style: Record<string, unknown> };
       expect(rendered.shape.points).toEqual([
-        [0, 3], [1, 4], [2, -2],
-        [2, -4], [1, 2], [0, 1],
+        [0, 1], [0.5, 2.5], [1, 2], [2, -4],
+        [2, -2], [1, 4], [0.5, 2.5], [0, 3],
       ]);
       expect(rendered.style).toEqual({
         fill: mixOklab(colors[0], colors[1], 0.5),

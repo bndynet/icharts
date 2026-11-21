@@ -26,8 +26,8 @@ export interface XYData {
 /**
  * Fill the area between two named XY series.
  *
- * The fill follows the lower and upper value at each x position, so the
- * visual remains correct when the two series cross.
+ * The fill follows straight segments between observations and narrows at
+ * crossings. `SeriesOptions.smooth` affects the lines only.
  */
 export interface XYBandOptions {
   /** Names of the two series on the same Y axis that define the band boundaries. */

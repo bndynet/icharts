@@ -232,13 +232,13 @@ not perform sampling or downsampling automatically.
 }
 ```
 
-`bands` is an opt-in feature for the normal line / area view. It keeps the
-original lines and adds a hidden polygon layer; the fill layer is excluded
-from the legend and tooltip. The lower and upper boundary are resolved at
-every x position, so the fill also works when the two curves cross. Missing or
-non-finite values create a gap in the fill. Both boundary series must use the
-same Y axis. The fill works with category, time, and numeric X axes and is
-clipped to the visible plot when using `dataZoom`. The `spark` view omits it.
+`bands` adds fill between two line or area series. The fill is excluded from
+the legend and tooltip. It follows straight segments between observations and
+narrows to zero where two segments cross. The series `smooth` option changes
+the lines only. Missing or non-finite values create a gap in the fill. Both
+boundary series must use the same Y axis. The fill works with category, time,
+and numeric X axes and is clipped to the visible plot when using `dataZoom`.
+The `spark` view omits it.
 
 ```ts
 createChart(el, 'line', waveform, {

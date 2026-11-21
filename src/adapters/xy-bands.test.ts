@@ -75,6 +75,32 @@ describe('XY band coordinates', () => {
     });
   });
 
+  it.each([
+    { type: 'category', categories: ['A', 'B'], coordinates: [0, 1] },
+    { type: 'value', categories: [10, 50], coordinates: [10, 50] },
+    {
+      type: 'time',
+      categories: ['2026-11-21T00:00:00.000Z', '2026-11-25T00:00:00.000Z'],
+      coordinates: [Date.UTC(2026, 10, 21), Date.UTC(2026, 10, 25)],
+    },
+  ] as const)('pinches the fill at the intersection on a $type axis', ({ type, categories, coordinates }) => {
+    const data = {
+      categories: [...categories],
+      series: [{ name: 'Upper', data: [2, 6] }, { name: 'Lower', data: [3, 3] }],
+    };
+    withChart(data, { xAxis: { type }, bands: [band] }, (chart) => {
+      const [startX, crossingY] = chart.convertToPixel({ seriesIndex: 0 }, [coordinates[0], 3]) as number[];
+      const [endX] = chart.convertToPixel({ seriesIndex: 0 }, [coordinates[1], 3]) as number[];
+      const crossingX = startX + (endX - startX) * 0.25;
+      const points = getBand(chart).shape.points ?? [];
+      expect(points).toHaveLength(6);
+      expect(points.filter(([x, y]) =>
+        Math.abs(x - crossingX) < 1e-6 && Math.abs(y - crossingY) < 1e-6,
+      )).toHaveLength(2);
+      expect(points.filter(([x]) => Math.abs(x - crossingX) < 1e-6)).toHaveLength(2);
+    });
+  });
+
   it('skips boundaries on different Y axes', () => {
     const { option } = resolveLineOptions({ categories: [0, 1, 2, 3, 4, 5], series }, {
       series: { Upper: { yAxisIndex: 1 } },

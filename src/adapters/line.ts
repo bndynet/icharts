@@ -29,6 +29,7 @@ import {
 } from './common/index.js';
 import { resolveRaceFrameDuration, resolveRaceLabelHeadroom } from './common/race-utils.js';
 import { normalizeTimeValue } from './common/date-utils.js';
+import { buildBandPolygon, type BandSample } from './common/band-polygon.js';
 import {
   getSeriesOpts,
   getYAxisCount,
@@ -313,13 +314,6 @@ function raisePrimarySeriesAboveBands(series: Record<string, unknown>[]): void {
 
 const DEFAULT_BAND_OPACITY = 0.18;
 
-type BandPoint = [string | number, number];
-
-interface BandSegment {
-  upper: BandPoint[];
-  lower: BandPoint[];
-}
-
 /**
  * Build one custom polygon series for each requested band. Stacking two line
  * series is not reliable for arbitrary [x, y] data on a value axis: ECharts'
@@ -348,12 +342,12 @@ function buildBandSeries(
     const yAxisIndex = getSeriesOpts(firstName, options).yAxisIndex ?? 0;
     if (yAxisIndex !== (getSeriesOpts(secondName, options).yAxisIndex ?? 0)) return;
 
-    const segments: BandSegment[] = [];
-    let current: BandSegment = { upper: [], lower: [] };
+    const segments: BandSample[][] = [];
+    let current: BandSample[] = [];
 
     const commitSegment = (): void => {
-      if (current.upper.length >= 2) segments.push(current);
-      current = { upper: [], lower: [] };
+      if (current.length >= 2) segments.push(current);
+      current = [];
     };
 
     for (let i = 0; i < data.categories.length; i++) {
@@ -367,10 +361,7 @@ function buildBandSeries(
         continue;
       }
 
-      const lower = Math.min(firstValue, secondValue);
-      const upper = Math.max(firstValue, secondValue);
-      current.lower.push([x, lower]);
-      current.upper.push([x, upper]);
+      current.push({ x, first: firstValue, second: secondValue });
     }
     commitSegment();
     if (segments.length === 0) return;
@@ -391,10 +382,7 @@ function buildBandSeries(
       const segment = segments[params.dataIndex];
       if (!segment) return null;
 
-      const points = [
-        ...segment.upper.map((point) => api.coord(point)),
-        ...[...segment.lower].reverse().map((point) => api.coord(point)),
-      ];
+      const points = buildBandPolygon(segment, (point) => api.coord(point));
       if (points.length < 4) return null;
 
       return {
