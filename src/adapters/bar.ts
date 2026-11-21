@@ -10,6 +10,7 @@ import {
   buildGrid,
   buildXAxis,
   buildYAxis,
+  buildSparkYAxis,
   buildTooltip,
   buildSparkTooltip,
   buildEmphasisBlur,
@@ -70,33 +71,16 @@ export function resolveBarOptions(
       : buildTooltip(options, 'axis', 'shadow', isTime, ctx),
   };
 
-  // Categories laid out left→right normally, top→bottom when horizontal.
-  // Reversing for horizontal flips ECharts' default ascending y-axis so the
-  // first category sits at the top — matches the visual order users expect.
-  const horizontalCategories = isHorizontal
-    ? [...data.categories].reverse()
-    : data.categories;
-
-  const categoryAxis: Record<string, unknown> = {
-    type: 'category',
-    data: horizontalCategories,
-    boundaryGap: true,
-    splitLine: { show: false },
-    splitArea: { show: false },
-  };
-
-  const valueAxis: Record<string, unknown> = {
-    type: 'value',
-    splitArea: { show: false },
-  };
-
-  if (isSpark) {
-    const xAxis = xAxisType === 'category' ? categoryAxis : buildXAxis(data, options, isTime)[0];
-    eOption.xAxis = [{ ...xAxis, show: false }];
-    eOption.yAxis = [{ show: false, ...valueAxis }];
-  } else if (isHorizontal) {
-    // Horizontal: y-axis is the category axis. Wire `options.yAxis.formatLabel`
-    // (with rich-text support pre-compiled from the reversed category list).
+  if (isHorizontal) {
+    // Reverse ECharts' ascending Y-axis order so the first category is at the top.
+    const horizontalCategories = [...data.categories].reverse();
+    const categoryAxis: Record<string, unknown> = {
+      type: 'category',
+      data: horizontalCategories,
+      boundaryGap: true,
+      splitLine: { show: false },
+      splitArea: { show: false },
+    };
     applyAxisLabel(
       categoryAxis,
       options.yAxis ?? {},
@@ -105,24 +89,13 @@ export function resolveBarOptions(
       'yaxis_horizontal',
     );
     eOption.yAxis = [categoryAxis];
-    eOption.xAxis = [valueAxis];
+    eOption.xAxis = [{ type: 'value', splitArea: { show: false } }];
   } else {
-    if (xAxisType !== 'category') {
-      eOption.xAxis = buildXAxis(data, options, isTime);
-    } else {
-      // Vertical category x-axis: same RichText-aware wiring as buildXAxis,
-      // applied directly to the literal so the rest of the literal's defaults
-      // (boundaryGap, splitLine, splitArea) don't drift from sibling charts.
-      applyAxisLabel(
-        categoryAxis,
-        options.xAxis ?? {},
-        false,
-        data.categories,
-        'xaxis_bar',
-      );
-      eOption.xAxis = [categoryAxis];
-    }
-    eOption.yAxis = buildYAxis(options, getYAxisCount(data, options));
+    const xAxis = buildXAxis(data, options, isTime);
+    if (isSpark) xAxis[0].show = false;
+    eOption.xAxis = xAxis;
+    const yAxisCount = getYAxisCount(data, options);
+    eOption.yAxis = isSpark ? buildSparkYAxis(yAxisCount) : buildYAxis(options, yAxisCount);
   }
 
   const series = buildBarSeries(
@@ -340,6 +313,8 @@ function buildBarSeries(
   const stackGroups = new Map<string, Record<string, unknown>[]>();
   const rawSeries = data.series.map((s) => {
     const so = getSeriesOpts(s.name, options);
+    // The horizontal layout shares one category Y axis for every series.
+    const yAxisIndex = isHorizontal ? undefined : so.yAxisIndex;
 
     const seriesData = isHorizontal ? [...s.data].reverse() : s.data;
 
@@ -356,14 +331,14 @@ function buildBarSeries(
     }
 
     if (options.stacked) {
-      const stack = getYAxisStackId(so.yAxisIndex);
+      const stack = getYAxisStackId(yAxisIndex);
       series.stack = stack;
       const group = stackGroups.get(stack);
       if (group) group.push(series);
       else stackGroups.set(stack, [series]);
     }
 
-    if (so.yAxisIndex !== undefined) series.yAxisIndex = so.yAxisIndex;
+    if (yAxisIndex !== undefined) series.yAxisIndex = yAxisIndex;
 
     applySeriesProgressiveOptions(
       series,

@@ -16,6 +16,7 @@ import {
   buildGrid,
   buildXAxis,
   buildYAxis,
+  buildSparkYAxis,
   buildTooltip,
   buildSparkTooltip,
   buildEmphasisBlur,
@@ -71,7 +72,7 @@ export function resolveLineOptions(
       : buildGrid(options, { names: seriesNames }),
     xAxis,
     yAxis: isSpark
-      ? [{ show: false, type: 'value' }]
+      ? buildSparkYAxis(yAxisCount)
       : buildYAxis(options, yAxisCount),
     tooltip: isSpark
       ? buildSparkTooltip(options, ctx)
@@ -268,7 +269,7 @@ export function resolveAreaOptions(
       : buildGrid(options, { names: seriesNames }),
     xAxis,
     yAxis: isSpark
-      ? [{ show: false, type: 'value' }]
+      ? buildSparkYAxis(yAxisCount)
       : buildYAxis(options, yAxisCount),
     tooltip: isSpark
       ? buildSparkTooltip(options, ctx)
@@ -455,13 +456,8 @@ function buildLineSeries(
     };
 
     if (seriesType === 'line') {
-      if (xAxisType === 'time') {
-        series.symbol = 'none';
-      }
-      // Numeric waveforms are commonly much denser than category charts.
-      // Keep the legacy category default intact, while making the explicit
-      // value-axis path safe unless the caller opts back in with showPoints.
-      if (xAxisType === 'value' && so.showPoints === undefined) {
+      // Keep dense continuous axes clear unless the caller requests markers.
+      if (xAxisType !== 'category' && so.showPoints === undefined) {
         series.showSymbol = false;
       }
       if (isSpark) {

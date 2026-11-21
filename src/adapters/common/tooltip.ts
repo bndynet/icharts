@@ -169,7 +169,7 @@ export function buildSparkTooltip(
     },
   };
   return {
-    show: true,
+    show: options.tooltip?.enabled !== false,
     trigger: 'axis',
     axisPointer: { type: 'none' },
     appendToBody: resolveAppendToBody(options, ctx),

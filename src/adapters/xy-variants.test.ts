@@ -1,0 +1,106 @@
+import { init, type EChartsType } from 'echarts';
+import { describe, expect, it } from 'vitest';
+import type { AreaChartOptions, BarChartOptions, LineChartOptions, XYData } from '../types.js';
+import { resolveEChartsOption } from './index.js';
+
+const categories = ['Fiscal-Q1', 'Fiscal-Q2'];
+const data: XYData = {
+  categories,
+  series: [
+    { name: 'Revenue', data: [200, 300] },
+    { name: 'Growth', data: [5, 8] },
+  ],
+};
+const dualAxisSeries = { Growth: { yAxisIndex: 1 } };
+
+function withChart(
+  type: 'line' | 'area' | 'bar',
+  data: XYData,
+  options: AreaChartOptions | BarChartOptions | LineChartOptions,
+  verify: (chart: EChartsType) => void,
+): void {
+  const chart = init(null, undefined, { renderer: 'svg', ssr: true, width: 640, height: 360 });
+  try {
+    const { option } = resolveEChartsOption(type, data, { animation: false, ...options });
+    chart.setOption(option);
+    verify(chart);
+  } finally {
+    chart.dispose();
+  }
+}
+
+function getFirstPointGraphic(chart: EChartsType): object | undefined {
+  const model = (chart as unknown as {
+    getModel(): { getSeriesByIndex(index: number): {
+      getData(): { getItemGraphicEl(index: number): object | undefined };
+    } };
+  }).getModel();
+  return model.getSeriesByIndex(0).getData().getItemGraphicEl(0);
+}
+
+describe('XY variant options in ECharts', () => {
+  it.each(['line', 'area'] as const)('draws a singleton %s time marker when requested', (type) => {
+    const single: XYData = {
+      categories: ['2026-11-21'],
+      series: [{ name: 'Revenue', data: [20] }],
+    };
+    withChart(type, single, { series: { Revenue: { showPoints: true } } }, (chart) => {
+      expect(getFirstPointGraphic(chart)).toBeDefined();
+    });
+    withChart(type, single, {}, (chart) => {
+      expect(getFirstPointGraphic(chart)).toBeUndefined();
+    });
+    withChart(type, single, { series: { Revenue: { showPoints: false } } }, (chart) => {
+      expect(getFirstPointGraphic(chart)).toBeUndefined();
+    });
+  });
+
+  it('shows the name and labels on a category bar X axis', () => {
+    withChart('bar', data, { xAxis: { name: 'Fiscal quarter' } }, (chart) => {
+      const svg = chart.renderToSVGString();
+      expect(svg).toContain('Fiscal quarter');
+      expect(svg).toContain('Fiscal-Q1');
+      expect(chart.getOption().xAxis).toMatchObject([{ type: 'category', data: categories, boundaryGap: true }]);
+    });
+  });
+
+  it('hides the name and labels when the category bar X axis is disabled', () => {
+    withChart('bar', data, { xAxis: { name: 'Fiscal quarter', show: false } }, (chart) => {
+      const svg = chart.renderToSVGString();
+      expect(svg).not.toContain('Fiscal quarter');
+      expect(svg).not.toContain('Fiscal-Q1');
+      expect(chart.getOption().xAxis).toMatchObject([{ type: 'category', show: false, name: 'Fiscal quarter' }]);
+    });
+  });
+
+  it.each(['line', 'area', 'bar'] as const)('uses hidden axes and honors disabled tooltips for %s sparklines', (type) => {
+    withChart(type, data, { variant: 'spark', series: dualAxisSeries, tooltip: { enabled: false } }, (chart) => {
+      const option = chart.getOption();
+      expect(option.xAxis).toMatchObject([{ show: false }]);
+      expect(option.yAxis).toMatchObject([{ type: 'value', show: false }, { type: 'value', show: false }]);
+      expect(option.series).toMatchObject([{ name: 'Revenue' }, { name: 'Growth', yAxisIndex: 1 }]);
+      expect(option.tooltip).toMatchObject([{ show: false }]);
+      const pixel = chart.convertToPixel({ seriesIndex: 1 }, [0, 5]);
+      expect(Array.isArray(pixel) && pixel.length === 2 && pixel.every(Number.isFinite)).toBe(true);
+    });
+  });
+
+  it('keeps one categorical Y axis and stack after switching a dual-axis bar to horizontal', () => {
+    withChart('bar', data, { series: dualAxisSeries, stacked: true }, (chart) => {
+      expect(chart.getOption().yAxis).toHaveLength(2);
+      const horizontal: BarChartOptions = {
+        variant: 'horizontal',
+        series: dualAxisSeries,
+        stacked: true,
+        animation: false,
+      };
+      chart.setOption(resolveEChartsOption('bar', data, horizontal).option, true);
+      const option = chart.getOption();
+      expect(option.xAxis).toMatchObject([{ type: 'value' }]);
+      expect(option.yAxis).toMatchObject([{ type: 'category', data: ['Fiscal-Q2', 'Fiscal-Q1'] }]);
+      expect(option.series).toMatchObject([{ name: 'Revenue', stack: 'Total' }, { name: 'Growth', stack: 'Total' }]);
+      const series = option.series as { yAxisIndex?: number }[];
+      expect(series.map(({ yAxisIndex }) => yAxisIndex ?? 0)).toEqual([0, 0]);
+    });
+  });
+});

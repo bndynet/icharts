@@ -80,6 +80,10 @@ Y axis when a series sets `yAxisIndex: 1`. Other series use the left axis
 (`0`) by default. The top-level `yAxis` options apply to the left axis.
 With `stacked: true`, each Y axis stacks its own series independently.
 
+Line, area, and bar sparklines keep the separate value scales and hide both
+axes. Horizontal bars share one category Y axis, so a `series.yAxisIndex`
+carried over from a vertical chart has no effect on axis or stack assignment.
+
 ```ts
 createChart(el, 'bar', data, {
   series: { Growth: { yAxisIndex: 1 } },

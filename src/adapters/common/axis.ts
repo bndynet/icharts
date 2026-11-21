@@ -134,6 +134,11 @@ export function buildYAxis(
   return axes;
 }
 
+/** Build hidden value axes for the indexes selected by spark series. */
+export function buildSparkYAxis(count: number): Record<string, unknown>[] {
+  return Array.from({ length: count }, () => ({ type: 'value', show: false }));
+}
+
 function isOptionObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
