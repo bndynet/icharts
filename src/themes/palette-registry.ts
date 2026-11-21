@@ -106,7 +106,7 @@ export class PaletteRegistry {
   private readonly leases = new Map<object, Lease>();
 
   /** The render session in progress (one at a time — renders are synchronous). */
-  private current: { owner: object; theme: string; names: Set<string> } | null =
+  private current: { owner: object; theme: string; names: Set<string>; allocated: Set<string> } | null =
     null;
 
   private state(theme: string): ThemeColorState {
@@ -130,9 +130,8 @@ export class PaletteRegistry {
    * assigned without a refcount.
    */
   resolve(theme: string, name: string, palette: readonly string[]): string {
-    if (this.current && this.current.theme === theme) {
-      this.current.names.add(name);
-    }
+    const session = this.current?.theme === theme ? this.current : null;
+    session?.names.add(name);
 
     const s = this.state(theme);
     const pinned = s.pins.get(name);
@@ -143,6 +142,7 @@ export class PaletteRegistry {
     const color = this.allocate(s, palette);
     s.auto.set(name, color);
     s.order.push(name);
+    session?.allocated.add(name);
     return color;
   }
 
@@ -187,19 +187,27 @@ export class PaletteRegistry {
    * `endRender` is overwritten by the next `beginRender`.
    */
   beginRender(owner: object, theme: string): void {
-    this.current = { owner, theme, names: new Set() };
+    this.current = { owner, theme, names: new Set(), allocated: new Set() };
   }
 
   /**
    * Close `owner`'s render session and reconcile its lease: acquire newly
    * declared names, release names it no longer declares (recycling auto slots
-   * whose refcount hits 0). A no-op if no session is open for `owner`.
+   * whose refcount hits 0). A rejected session keeps the previous lease and
+   * recycles only its new allocations. A no-op if no session is open for `owner`.
    */
-  endRender(owner: object): void {
+  endRender(owner: object, commit = true): void {
     const session = this.current;
     this.current = null;
     if (!session || session.owner !== owner) return;
-    this.commitLease(owner, session.theme, session.names);
+    if (commit) {
+      this.commitLease(owner, session.theme, session.names);
+    } else if (session.allocated.size > 0) {
+      // A rejected resolve leaves the old lease intact and gives back colors
+      // allocated only for the discarded option.
+      const state = this.state(session.theme);
+      for (const name of session.allocated) this.removeAutoName(state, name);
+    }
   }
 
   /**
@@ -249,6 +257,10 @@ export class PaletteRegistry {
     }
     s.refs.delete(name);
     if (s.pins.has(name)) return; // pins are durable — never recycled
+    this.removeAutoName(s, name);
+  }
+
+  private removeAutoName(s: ThemeColorState, name: string): void {
     if (s.auto.delete(name)) {
       const idx = s.order.indexOf(name);
       if (idx >= 0) s.order.splice(idx, 1);

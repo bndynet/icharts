@@ -155,6 +155,8 @@ interface GlobalThemeTarget extends IChartInstance {
  * leaking name → color assignments from a previously visited page.
  * Consumers no longer need to call {@link resetColorMap} manually before
  * each page mount; `switchTheme` does the right thing automatically.
+ * A chart that throws during repaint does not prevent the other charts from
+ * updating. Any repaint errors are surfaced after the global notification.
  */
 export function switchTheme(
   name: string,
@@ -178,8 +180,13 @@ export function switchTheme(
   // see registry.ts for the full rationale.
   pruneDetachedCharts();
   const force = options.force === true;
+  const errors: unknown[] = [];
   for (const chart of chartRegistry) {
-    (chart as GlobalThemeTarget).applyGlobalTheme(name, force);
+    try {
+      (chart as GlobalThemeTarget).applyGlobalTheme(name, force);
+    } catch (error) {
+      errors.push(error);
+    }
   }
   if (previous !== name) {
     emitThemeChange({
@@ -188,6 +195,8 @@ export function switchTheme(
       colorMode: getThemeMode(name),
     });
   }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, 'Some charts failed to apply the active theme');
 }
 
 /**
@@ -520,8 +529,8 @@ export function beginColorRender(owner: object, themeName: string): void {
   paletteRegistry.beginRender(owner, themeName);
 }
 
-export function endColorRender(owner: object): void {
-  paletteRegistry.endRender(owner);
+export function endColorRender(owner: object, commit: boolean): void {
+  paletteRegistry.endRender(owner, commit);
 }
 
 export function releaseColorOwner(owner: object): void {

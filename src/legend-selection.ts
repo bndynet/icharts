@@ -105,6 +105,12 @@ export class LegendSelectionController {
     }
   }
 
+  /** Remember the active highlights before trying to render a different frame. */
+  captureSelection(): () => void {
+    const selected = this.selected;
+    return () => { this.selected = selected; };
+  }
+
   /** Hide ECharts' legend only when the independent selection feature is enabled. */
   prepare(option: Record<string, unknown>, options: AnyChartOptions): boolean {
     this.option = option;

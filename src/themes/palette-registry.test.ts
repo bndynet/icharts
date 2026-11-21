@@ -44,6 +44,22 @@ describe('PaletteRegistry — base allocation', () => {
     expect(render(reg, a, T, ['A', 'B'])).toEqual([PAL[0], PAL[1]]);
     expect(render(reg, a, T, ['B', 'A'])).toEqual([PAL[1], PAL[0]]);
   });
+
+  it('releases only colors allocated for a failed resolve', () => {
+    const reg = new PaletteRegistry();
+    const owner = {};
+    expect(render(reg, owner, T, ['Visible'])).toEqual([PAL[0]]);
+    expect(reg.resolve(T, 'Unleased', PAL)).toBe(PAL[1]);
+
+    reg.beginRender(owner, T);
+    expect(reg.resolve(T, 'Unleased', PAL)).toBe(PAL[1]);
+    expect(reg.resolve(T, 'Rejected', PAL)).toBe(PAL[2]);
+    reg.endRender(owner, false);
+
+    expect(render(reg, {}, T, ['Next'])).toEqual([PAL[2]]);
+    expect(render(reg, owner, T, ['Visible'])).toEqual([PAL[0]]);
+    expect(reg.resolve(T, 'Unleased', PAL)).toBe(PAL[1]);
+  });
 });
 
 describe('PaletteRegistry — dispose-release recycle', () => {

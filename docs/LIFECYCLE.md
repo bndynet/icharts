@@ -86,6 +86,13 @@ If setup throws, construction releases the resources it acquired and
 propagates the original error. The failed chart never joins the global
 registry, so later theme changes can still reach other charts.
 
+An update resolves its candidate data, options, and any staged chart type
+before replacing the current frame. A rejected candidate leaves the previous
+frame and its color lease active. If applying a resolved frame throws, the
+engine restores the last accepted inputs and attempts to repaint them before
+rethrowing. A global theme switch attempts every eligible chart and emits the
+theme notification before reporting any chart errors to the caller.
+
 ### Theme precedence
 
 `options.theme` (at creation or through `update`) and `chart.setTheme(name)`

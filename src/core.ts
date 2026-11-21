@@ -32,6 +32,15 @@ import { ChartStatusOverlay } from './status-overlay.js';
 // resetting the series models needed for animations between data frames.
 const MERGEABLE_COMPONENTS = ['title', 'legend', 'grid', 'xAxis', 'yAxis', 'tooltip', 'dataZoom', 'toolbox'] as const;
 
+interface ChartInput {
+  type?: string;
+  data: ChartData;
+  options: AnyChartOptions;
+  optionsPatch?: AnyChartOptions;
+  updatedAt?: number;
+  theme?: { name: string; pin: string | undefined };
+}
+
 // NOTE: `@echarts-x/custom-word-cloud` + `@echarts-x/custom-liquid-fill`
 // are NOT imported here. Both packages touch `window` / `document` at
 // module-load time, which would break the SSR-safe
@@ -52,6 +61,7 @@ export class IChart implements IChartInstance {
   private ecInstance: echarts.ECharts;
   private _appliedComponents: Record<string, unknown> = {};
   private _type: string;
+  private _pendingType: string | undefined;
   private _data: ChartData;
   private _options: AnyChartOptions;
   private _container: HTMLElement;
@@ -245,54 +255,84 @@ export class IChart implements IChartInstance {
   }
 
   update(newData?: ChartData, newOptions?: AnyChartOptions): void {
+    const type = this._pendingType ?? this._type;
+    let data = this._data;
     if (newData !== undefined) {
-      // Live-updating adapters (gauge, liquid-progress, or any custom type)
-      // opt into cross-frame data merging via `adapter.mergeData`. Only fold
-      // when both the prior and incoming data pass the adapter's own guard,
-      // so a partial `{ value }` patch carries `max` / `label` forward;
-      // everything else replaces wholesale (the default).
-      const adapter = getAdapter(this._type);
-      this._data =
+      // Only fold partial updates when both frames pass the adapter guard.
+      const adapter = getAdapter(type);
+      data =
         adapter?.mergeData &&
         adapter.validate(this._data) &&
         adapter.validate(newData)
           ? adapter.mergeData(this._data, newData)
           : newData;
     }
-    if (newOptions) {
-      this._legendSelection.setExplicitSelected(newOptions);
-      this._options = { ...this._options, ...newOptions };
-      if ('statusRenderer' in newOptions) {
-        this._statusOverlay.setRenderer(
-          newOptions.statusRenderer ?? getConfig().statusRenderer,
-        );
-      }
-      if ('autoResize' in newOptions) this._syncAutoResize();
-      // `theme` is a live ECharts setting, not just an option the adapter
-      // reads: swapping it here only changed the resolved palette while the
-      // instance kept its original ECharts theme (axis / title / tooltip
-      // chrome). Apply it to the instance before the render pass below.
-      if ('theme' in newOptions) {
-        this._explicitTheme = newOptions.theme;
-        this._applyThemeName(resolveThemeName(newOptions.theme));
-      }
-    }
+    const options = newOptions ? { ...this._options, ...newOptions } : this._options;
+    const theme = newOptions && 'theme' in newOptions
+      ? { name: resolveThemeName(newOptions.theme), pin: newOptions.theme }
+      : undefined;
 
-    // Sample the inter-update interval BEFORE re-rendering so adapters can
-    // use it as a default for their per-frame animation duration. The first
-    // call has nothing to measure against — adapters fall back to their
-    // own defaults in that case.
+    // Measure the gap between accepted updates for streaming animation.
     const now = performance.now();
     const observedFrameMs =
       this._lastUpdateAt !== null ? now - this._lastUpdateAt : undefined;
-    this._lastUpdateAt = now;
-
-    this._apply({
+    this._applyInput({ type, data, options, optionsPatch: newOptions, updatedAt: now, theme }, {
       observedFrameMs,
       maxRaceGridRight: this._maxGridRight || undefined,
     });
-    if (newOptions && 'status' in newOptions) {
-      this.setStatus(newOptions.status ?? { type: 'ready' });
+    if (this._pendingType === type) this._pendingType = undefined;
+
+    if (newOptions) {
+      if ('autoResize' in newOptions) this._syncAutoResize();
+      if ('statusRenderer' in newOptions) {
+        this._statusOverlay.setRenderer(newOptions.statusRenderer ?? getConfig().statusRenderer);
+      }
+      if ('status' in newOptions) this.setStatus(newOptions.status ?? { type: 'ready' });
+    }
+  }
+
+  private _applyInput(input: ChartInput, ctx?: RenderContext): void {
+    // Validate and resolve first so rejected inputs never reach the instance.
+    const type = input.type ?? this._type;
+    const resolved = this._resolve(ctx, input.data, input.options, type);
+    const previous = {
+      type: this._type,
+      data: this._data,
+      options: this._options,
+      activeTheme: this._activeTheme,
+      explicitTheme: this._explicitTheme,
+      lastUpdateAt: this._lastUpdateAt,
+      maxGridRight: this._maxGridRight,
+    };
+    const restoreSelection = this._legendSelection.captureSelection();
+
+    try {
+      this._type = type;
+      this._data = input.data;
+      this._options = input.options;
+      if (input.updatedAt !== undefined) this._lastUpdateAt = input.updatedAt;
+      if (input.optionsPatch) this._legendSelection.setExplicitSelected(input.optionsPatch);
+      if (input.theme) {
+        this._explicitTheme = input.theme.pin;
+        this._applyThemeName(input.theme.name);
+      }
+      this._apply(ctx, resolved);
+    } catch (error) {
+      this._type = previous.type;
+      this._data = previous.data;
+      this._options = previous.options;
+      this._explicitTheme = previous.explicitTheme;
+      this._lastUpdateAt = previous.lastUpdateAt;
+      this._maxGridRight = previous.maxGridRight;
+      restoreSelection();
+      try {
+        this._applyThemeName(previous.activeTheme);
+        this._apply(undefined, undefined, true);
+      } catch {
+        // ECharts can fail after changing its own model. Keep the last
+        // accepted chart input and expose the original render error.
+      }
+      throw error;
     }
   }
 
@@ -328,13 +368,11 @@ export class IChart implements IChartInstance {
   }
 
   setTheme(theme: string): void {
-    this._explicitTheme = theme;
-    this._options = { ...this._options, theme };
-    this._applyThemeName(resolveThemeName(theme));
-    // Theme switches don't represent a frame tick — don't poison the
-    // observed interval with the (potentially long) time since the last
-    // user-driven update.
-    this._apply();
+    this._applyInput({
+      data: this._data,
+      options: { ...this._options, theme },
+      theme: { name: resolveThemeName(theme), pin: theme },
+    });
   }
 
   /**
@@ -352,10 +390,11 @@ export class IChart implements IChartInstance {
    */
   private applyGlobalTheme(theme: string, force = false): void {
     if (!force && this._explicitTheme !== undefined) return;
-    this._explicitTheme = undefined;
-    this._options = { ...this._options, theme };
-    this._applyThemeName(resolveThemeName(theme));
-    this._apply();
+    this._applyInput({
+      data: this._data,
+      options: { ...this._options, theme },
+      theme: { name: resolveThemeName(theme), pin: undefined },
+    });
   }
 
   /** Theme the chart is currently rendering with. */
@@ -370,10 +409,11 @@ export class IChart implements IChartInstance {
    * repaints immediately against the active theme.
    */
   clearTheme(): void {
-    this._explicitTheme = undefined;
-    this._options = { ...this._options, theme: undefined };
-    this._applyThemeName(resolveThemeName(undefined));
-    this._apply();
+    this._applyInput({
+      data: this._data,
+      options: { ...this._options, theme: undefined },
+      theme: { name: resolveThemeName(undefined), pin: undefined },
+    });
   }
 
   /**
@@ -573,12 +613,12 @@ export class IChart implements IChartInstance {
     });
   }
 
-  /** Change the chart type (used by the web component when the `type` property changes). */
+  /** Stage a chart type change for the next data update (used by the web component). */
   setType(type: string): void {
-    this._type = type;
+    this._pendingType = type;
   }
 
-  private _apply(ctx?: RenderContext): void {
+  private _resolve(ctx?: RenderContext, data = this._data, options = this._options, type = this._type) {
     // `inShadowDom` and container dims are engine-owned: every render
     // path must see them, even the ones (constructor, `setTheme`,
     // `resize`) that pass no caller ctx. Merging here keeps each call
@@ -612,24 +652,24 @@ export class IChart implements IChartInstance {
     // computed); `try/finally` guarantees the session closes even if an
     // adapter throws, and keeps `onInit` / `setOption` outside the session so
     // a re-entrant render (e.g. an `onInit` calling `resize()`) can't nest.
-    const renderThemeName = resolveThemeName(this._options.theme);
-    let resolved: ReturnType<typeof resolveEChartsOption>;
+    const renderThemeName = resolveThemeName(options.theme);
+    let success = false;
     beginColorRender(this, renderThemeName);
     try {
-      resolved = resolveEChartsOption(
-        this._type,
-        this._data,
-        this._options,
-        fullCtx,
-      );
+      const resolved = resolveEChartsOption(type, data, options, fullCtx);
+      success = true;
+      return resolved;
     } finally {
-      endColorRender(this);
+      endColorRender(this, success);
     }
+  }
+
+  private _apply(ctx?: RenderContext, resolved = this._resolve(ctx), replacePrevious = false): void {
     const { option, onInit, notMerge } = resolved;
     const legendModeChanged = this._legendSelection.prepare(option, this._options);
     applyConfiguredFontFamilyToOption(option, getConfig().fontFamily);
     this._observeGridRight(option);
-    const replaceAll = legendModeChanged || (notMerge ?? true);
+    const replaceAll = replacePrevious || legendModeChanged || (notMerge ?? true);
     const replaceMerge = replaceAll ? [] : MERGEABLE_COMPONENTS.filter((key) =>
       hasRemovedComponentOptions(this._appliedComponents[key], option[key]));
     if (replaceMerge.length > 0) {
