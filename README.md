@@ -1092,6 +1092,15 @@ npm run build      # Build all formats
 npm run typecheck  # Type check
 ```
 
+## Verify the npm package
+
+From the source checkout, run `npm run verify:package` after installing
+dependencies. It builds the library, runs `npm pack`, and installs the actual
+tarball into a temporary consumer using the local dependency versions. The
+checks exercise the ESM and CommonJS entries, SSR, and the standalone browser
+script. The ESM and CommonJS builds include source maps for debugging. The
+standalone `index.global.js` bundle ships without a source map.
+
 ## License
 
 MIT

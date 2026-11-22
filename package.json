@@ -30,7 +30,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src",
-    "verify:ssr": "npx tsx scripts/verify-ssr.ts"
+    "verify:ssr": "npx tsx scripts/verify-ssr.ts",
+    "verify:package": "tsup && node scripts/verify-package.mjs"
   },
   "dependencies": {
     "@bndynet/color-hub": "^0.1.0",

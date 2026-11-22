@@ -18,7 +18,9 @@ export default defineConfig([
     entry: ['src/index.ts'],
     format: ['iife'],
     globalName: 'iCharts',
-    sourcemap: true,
+    // Keep module maps for bundler debugging; the standalone browser bundle
+    // includes its dependencies and its map dominates the npm tarball size.
+    sourcemap: false,
     noExternal: [/.*/],
     minify: true,
     esbuildOptions(options) {
