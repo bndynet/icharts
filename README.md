@@ -346,7 +346,7 @@ The SSR-safe entry deliberately does NOT auto-register the
 | Sankey | `sankey` | `default`, `vertical` |
 | Chord  | `chord`  | `default` |
 | Radar  | `radar`  | `default`, `circle` |
-| Network | `network` | `default`, `circular` |
+| Network | `network` | `default`, `circular`, `manual` |
 | Tree   | `tree`   | `default` (use `direction` for layout orientation) |
 | Treemap | `treemap` | `default` |
 | Heatmap | `heatmap` | `default` |

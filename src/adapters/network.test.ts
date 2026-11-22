@@ -3,6 +3,7 @@ import type { NetworkData } from '../types.js';
 import { isNetworkData } from '../types.js';
 import { resolveNetworkOptions } from './network.js';
 import { DEFAULT_LABEL_FONT_SIZE } from './common/index.js';
+import { renderChartToSVGString } from '../ssr-render.js';
 
 const sample: NetworkData = {
   nodes: [
@@ -87,6 +88,24 @@ describe('network adapter', () => {
       expect(s.layout).toBe('circular');
       // Force-tuning fields are not emitted on the circular branch.
       expect(s.force).toBeUndefined();
+    });
+
+    it('renders the documented manual layout with its nodes and edges', () => {
+      const data: NetworkData = {
+        nodes: [{ name: 'Gateway', x: 20, y: 40 }, { name: 'Worker', x: 160, y: 90 }],
+        links: [{ source: 'Gateway', target: 'Worker' }],
+      };
+      const series = getSeries(resolveNetworkOptions(data, { variant: 'manual' }));
+      expect(series).toMatchObject({
+        type: 'graph', layout: 'none', draggable: false,
+        data: data.nodes.map((node) => expect.objectContaining(node)),
+        links: [expect.objectContaining(data.links[0])],
+      });
+      expect(series).not.toHaveProperty('force');
+
+      const svg = renderChartToSVGString('network', data, { width: 480, height: 300 }, { variant: 'manual' });
+      expect(svg).toContain('Gateway');
+      expect(svg).toContain('Worker');
     });
 
     // ── Body-aware auto-sizing of the force layout's edgeLength ─────

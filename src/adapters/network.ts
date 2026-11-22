@@ -104,10 +104,7 @@ function resolveCircularLabelOverflow(
  *                              calls the baseline "default" rather than
  *                              parroting ECharts' implementation name)
  *   - `circular` → `'circular'` (1:1 with ECharts)
- *
- * Users who need ECharts' `layout: 'none'` (manual x/y on every node) can
- * still reach it through the `options.echarts.series[0].layout` escape
- * hatch — that path bypasses this helper entirely.
+ *   - `manual` → `'none'` (coordinates come from each node)
  */
 function buildLayoutBlock(
   variant: NetworkVariant,
@@ -120,6 +117,7 @@ function buildLayoutBlock(
       circular: { rotateLabel: true },
     };
   }
+  if (variant === 'manual') return { layout: 'none' };
   // 'default' → force layout. Priority for `edgeLength`:
   //   1. Explicit `options.edgeLength`            (user pin)
   //   2. Container-aware `autoEdgeLength`         (when ctx available)
@@ -437,9 +435,7 @@ export function resolveNetworkOptions(
   // widest category label, just like radar does for series names.
   const legendR = getLegendReserve(options, showLegend, 0, categories);
 
-  // Force layout (`default`) is dragged to refine node placement; the
-  // circular layout is fixed by construction so dragging it is meaningless
-  // by default. Users can still opt in via `options.draggable: true`.
+  // Force layout is draggable by default. Fixed layouts opt in explicitly.
   const draggable = options.draggable ?? variant === 'default';
   const roam = resolveRoamMode(options.enablePan, options.enableZoom);
 
@@ -487,7 +483,7 @@ export function resolveNetworkOptions(
   // graphs fan out to fill the body, and dense graphs / chrome-heavy
   // cards (tall title, side legend) shrink the springs to fit. Returns
   // `undefined` for SSR / jsdom / `body ≤ 0` paths so the static default
-  // kicks in. Only consulted by the force branch; circular ignores it.
+  // kicks in. Only consulted by the force branch.
   const autoEdgeLength = resolveAutoEdgeLength(data.nodes.length, bodyWidth, bodyHeight);
 
   // Global label fontSize — node labels and edge labels share the same

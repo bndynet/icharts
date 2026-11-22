@@ -14,12 +14,10 @@ import type { ChartData } from './instance.js';
  * - `circular`: nodes are placed evenly around a circle in input order.
  *   Predictable layout for chord-style adjacency without needing per-node
  *   coordinates. Maps to ECharts' `graph.layout: 'circular'`.
- *
- * Need fully manual node positions (no algorithm at all)? Drop down to
- * the `echarts` escape hatch: `options.echarts = { series: [{ layout: 'none' }] }`
- * and provide `x` / `y` on every node.
+ * - `manual`: use the `x` / `y` coordinates provided on every node.
+ *   Maps to ECharts' `graph.layout: 'none'`.
  */
-export type NetworkVariant = 'default' | 'circular';
+export type NetworkVariant = 'default' | 'circular' | 'manual';
 
 export interface NetworkNode {
   name: string;
@@ -48,16 +46,15 @@ export interface NetworkNode {
    */
   size?: number;
   /**
-   * Optional initial layout coordinate (px on the chart canvas). Used as the
-   * starting position by the `default` (force) layout; ignored by `circular`
-   * which derives positions from input order.
+   * Layout coordinate. Used as an initial position by `default` and as a
+   * supplied position by `manual`. The `circular` layout derives its own positions.
    */
   x?: number;
   y?: number;
   /**
    * When true, keep the node at `x` / `y` during the force simulation
    * (i.e. it acts as an anchor while other nodes settle around it).
-   * Ignored by `circular`.
+   * Only used by the `default` force layout.
    */
   fixed?: boolean;
 }
@@ -114,7 +111,7 @@ export interface NetworkChartOptions extends ChartOptions {
   enableZoom?: boolean;
   /** Enable drag-to-pan. Default: `true`. */
   enablePan?: boolean;
-  /** Allow dragging individual nodes. Default: true for `default` (force), false for `circular`. */
+  /** Allow dragging individual nodes. Only `default` (force) defaults to true. */
   draggable?: boolean;
   /** Show node name labels. Default: true. */
   showNodeLabel?: boolean;
