@@ -6,6 +6,11 @@ import { getTitleReserve } from './adapters/common/title.js';
 import { getTheme, getThemeColors, resolveThemeName } from './themes/index.js';
 
 type LegendChartOptions = AnyChartOptions & { legend?: LegendOptions };
+interface LegendItem {
+  button: HTMLButtonElement;
+  icon: HTMLSpanElement;
+  label: HTMLSpanElement;
+}
 
 function legendNames(data: unknown): string[] {
   if (!Array.isArray(data)) return [];
@@ -26,13 +31,14 @@ function displayLabel(name: string, index: number, legend: LegendOptions): RichT
   }
 }
 
-function appendLabel(target: HTMLElement, input: RichTextInput): void {
+function renderLabel(target: HTMLElement, input: RichTextInput): void {
   if (typeof input === 'string') {
-    target.textContent = input;
+    if (target.firstElementChild || target.textContent !== input) target.textContent = input;
     return;
   }
+  target.replaceChildren();
   for (const segment of input.segments) {
-    const span = document.createElement('span');
+    const span = target.ownerDocument.createElement('span');
     span.textContent = segment.text;
     const style: RichTextStyle = {
       ...(typeof segment.style === 'string' ? input.styles?.[segment.style] : segment.style),
@@ -85,6 +91,7 @@ export class LegendSelectionController {
   private settings: LegendSelectionOptions | undefined;
   private legend: LegendOptions | undefined;
   private panel: HTMLDivElement | null = null;
+  private readonly items = new Map<string, LegendItem>();
   private restoredPosition: string | null = null;
   private option: Record<string, unknown> | null = null;
   private nativeVisible = false;
@@ -143,121 +150,149 @@ export class LegendSelectionController {
 
   render(options: AnyChartOptions): void {
     const legend = this.legend;
-    const native = this.option?.legend as { data?: unknown } | undefined;
-    const visible = !!this.settings && this.nativeVisible && this.names.length > 0 && !!native;
-    if (!visible || !legend || typeof document === 'undefined' || typeof this.container.appendChild !== 'function') {
+    const doc = this.container.ownerDocument;
+    if (!this.settings || !this.nativeVisible || !this.names.length || !legend || !doc ||
+        typeof this.container.appendChild !== 'function') {
       this.removePanel();
       return;
     }
-    this.removePanel();
-    if (typeof getComputedStyle === 'function' && getComputedStyle(this.container).position === 'static') {
-      this.restoredPosition = this.container.style.position;
-      this.container.style.position = 'relative';
-    }
 
-    const panel = document.createElement('div');
-    panel.setAttribute('role', 'group');
-    panel.setAttribute('aria-label', 'Chart legend selection');
-    panel.className = 'icharts-legend-selection';
+    const panel = this.panel ?? this.createPanel(doc);
+    if (panel.parentNode !== this.container) this.container.appendChild(panel);
+    const root = panel.getRootNode();
+    const focusRoot = 'activeElement' in root ? (root as Document | ShadowRoot) : null;
+    const focused = focusRoot?.activeElement;
+    const focusedName = focused && panel.contains(focused) ? focused.getAttribute('aria-label') : null;
     const position = legend.position ?? 'bottom';
     const side = position === 'left' || position === 'right';
+    const scroll = side ? panel.scrollTop : panel.scrollLeft;
     const padding = getChartPadding(options);
     const titleTop = getTitleReserve(options).top;
     const reserve = getLegendReserve(options as LegendChartOptions, true, 0, this.names);
     Object.assign(panel.style, {
-      position: 'absolute',
-      zIndex: '10',
-      display: 'flex',
       flexDirection: side ? 'column' : 'row',
       alignItems: side ? 'stretch' : 'center',
-      justifyContent: side ? 'center' : 'flex-start',
-      gap: '4px',
-      boxSizing: 'border-box',
-      pointerEvents: 'auto',
       overflowX: side ? 'hidden' : 'auto',
       overflowY: side ? 'auto' : 'hidden',
-      scrollbarWidth: 'thin',
-      whiteSpace: 'nowrap',
-      fontFamily: 'inherit',
+      left: position === 'right' ? '' : `${padding}px`,
+      right: position === 'left' ? '' : `${padding}px`,
+      top: position === 'bottom' ? '' : `${padding + titleTop}px`,
+      bottom: position === 'top' ? '' : `${padding}px`,
+      width: side ? `${Math.max(0, reserve[position] - 8)}px` : '',
+      height: side ? '' : `${Math.max(0, reserve[position])}px`,
     });
-    if (side) {
-      panel.style[position] = `${padding}px`;
-      panel.style.top = `${padding + titleTop}px`;
-      panel.style.bottom = `${padding}px`;
-      panel.style.width = `${Math.max(0, reserve[position] - 8)}px`;
-    } else {
-      panel.style.left = `${padding}px`;
-      panel.style.right = `${padding}px`;
-      panel.style.height = `${Math.max(0, reserve[position])}px`;
-      panel.style[position] = `${position === 'top' ? padding + titleTop : padding}px`;
-      panel.style.justifyContent = 'center';
+
+    const names = new Set(this.names);
+    for (const [name, item] of this.items) {
+      if (names.has(name)) continue;
+      item.button.remove();
+      this.items.delete(name);
     }
 
     const colors = getThemeColors(this.themeName);
     this.activeColor = colors.info;
     const palette = getTheme(this.themeName).palette ?? [];
     const swatches = swatchColors(this.option ?? {}, this.names, palette);
+    let next = panel.firstChild;
     this.names.forEach((name, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.setAttribute('aria-label', name);
-      button.setAttribute('aria-pressed', String(this.selected.has(name)));
-      button.title = name;
-      Object.assign(button.style, {
-        display: 'inline-flex',
-        alignItems: 'center',
-        flex: side ? '0 0 auto' : '0 0 auto',
-        gap: '5px',
-        minWidth: '0',
-        maxWidth: '100%',
-        padding: '2px 5px',
-        border: '1px solid transparent',
-        borderRadius: '4px',
-        background: 'transparent',
-        color: colors?.textPrimary ?? 'inherit',
-        font: 'inherit',
-        fontSize: '12px',
-        lineHeight: '18px',
-        cursor: 'pointer',
-      });
-      const icon = document.createElement('span');
-      Object.assign(icon.style, {
-        display: 'inline-block',
-        flex: '0 0 auto',
-        width: '10px',
-        height: '10px',
-        borderRadius: '3px',
-        backgroundColor: swatches[index] ?? colors?.info ?? 'currentColor',
-      });
-      const label = document.createElement('span');
-      appendLabel(label, displayLabel(name, index, legend));
-      label.style.overflow = 'hidden';
-      label.style.textOverflow = 'ellipsis';
-      button.append(icon, label);
+      const { button, icon, label } = this.items.get(name) ?? this.createItem(doc, name);
+      button.style.color = colors.textPrimary ?? 'inherit';
+      icon.style.backgroundColor = swatches[index] ?? colors.info ?? 'currentColor';
+      renderLabel(label, displayLabel(name, index, legend));
       this.paint(button);
-      button.addEventListener('click', () => {
-        if (this.settings?.mode === 'single') {
-          this.selected = this.selected.has(name) ? new Set() : new Set([name]);
-        } else if (this.selected.has(name)) {
-          this.selected.delete(name);
-        } else {
-          this.selected.add(name);
-        }
-        for (const item of panel.querySelectorAll('button')) this.paint(item);
-        try {
-          this.settings?.onChange?.({
-            name,
-            active: this.selected.has(name),
-            selected: this.names.filter((entry) => this.selected.has(entry)),
-          });
-        } catch {
-          // Consumer callbacks cannot break the chart's click handling.
-        }
-      });
-      panel.appendChild(button);
+      if (button !== next) panel.insertBefore(button, next);
+      next = button.nextSibling;
     });
-    this.container.appendChild(panel);
+
+    // Moving a retained button with insertBefore can blur it in the browser.
+    const retained = focusedName === null ? undefined : this.items.get(focusedName);
+    if (retained && retained.button === focused && focusRoot?.activeElement !== focused) {
+      retained.button.focus({ preventScroll: true });
+    }
+    panel.scrollLeft = side ? 0 : scroll;
+    panel.scrollTop = side ? scroll : 0;
+  }
+
+  private createPanel(doc: Document): HTMLDivElement {
+    if (doc.defaultView?.getComputedStyle(this.container).position === 'static') {
+      this.restoredPosition = this.container.style.position;
+      this.container.style.position = 'relative';
+    }
+    const panel = doc.createElement('div');
+    panel.setAttribute('role', 'group');
+    panel.setAttribute('aria-label', 'Chart legend selection');
+    panel.className = 'icharts-legend-selection';
+    Object.assign(panel.style, {
+      position: 'absolute',
+      zIndex: '10',
+      display: 'flex',
+      justifyContent: 'center',
+      gap: '4px',
+      boxSizing: 'border-box',
+      pointerEvents: 'auto',
+      scrollbarWidth: 'thin',
+      whiteSpace: 'nowrap',
+      fontFamily: 'inherit',
+    });
     this.panel = panel;
+    return panel;
+  }
+
+  private createItem(doc: Document, name: string): LegendItem {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-label', name);
+    button.title = name;
+    Object.assign(button.style, {
+      display: 'inline-flex',
+      alignItems: 'center',
+      flex: '0 0 auto',
+      gap: '5px',
+      minWidth: '0',
+      maxWidth: '100%',
+      padding: '2px 5px',
+      border: '1px solid transparent',
+      borderRadius: '4px',
+      font: 'inherit',
+      fontSize: '12px',
+      lineHeight: '18px',
+      cursor: 'pointer',
+    });
+    const icon = doc.createElement('span');
+    Object.assign(icon.style, {
+      display: 'inline-block',
+      flex: '0 0 auto',
+      width: '10px',
+      height: '10px',
+      borderRadius: '3px',
+    });
+    const label = doc.createElement('span');
+    label.style.overflow = 'hidden';
+    label.style.textOverflow = 'ellipsis';
+    button.append(icon, label);
+    button.addEventListener('click', () => {
+      if (this.items.get(name)?.button !== button) return;
+      if (this.settings?.mode === 'single') {
+        this.selected = this.selected.has(name) ? new Set() : new Set([name]);
+      } else if (this.selected.has(name)) {
+        this.selected.delete(name);
+      } else {
+        this.selected.add(name);
+      }
+      for (const item of this.items.values()) this.paint(item.button);
+      try {
+        this.settings?.onChange?.({
+          name,
+          active: this.selected.has(name),
+          selected: this.names.filter((entry) => this.selected.has(entry)),
+        });
+      } catch {
+        // Consumer callbacks cannot break the chart's click handling.
+      }
+    });
+    const item = { button, icon, label };
+    this.items.set(name, item);
+    return item;
   }
 
   dispose(): void {
@@ -275,6 +310,7 @@ export class LegendSelectionController {
   private removePanel(): void {
     this.panel?.remove();
     this.panel = null;
+    this.items.clear();
     if (this.restoredPosition !== null) {
       this.container.style.position = this.restoredPosition;
       this.restoredPosition = null;

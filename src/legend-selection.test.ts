@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from 'vitest';
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest';
 import { LegendSelectionController } from './legend-selection.js';
 import type { LineChartOptions } from './types.js';
 
-function setup(options: LineChartOptions) {
-  const container = document.createElement('div');
-  document.body.appendChild(container);
+beforeAll(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
+afterAll(() => { vi.restoreAllMocks(); });
+
+function setup(options: LineChartOptions, container = document.createElement('div')) {
+  if (!container.isConnected) document.body.appendChild(container);
   const controller = new LegendSelectionController(container, options);
   const option: Record<string, unknown> = {
     legend: { show: true, data: ['Revenue', 'Expenses'], selected: { Expenses: false } },
@@ -89,5 +91,109 @@ describe('independent legend selection', () => {
     expect((icons[1] as HTMLElement).style.backgroundColor).toBe('red');
     controller.dispose();
     container.remove();
+  });
+
+  it('retains the focused button and scroll during updates and uses the latest options', () => {
+    const onOldChange = vi.fn();
+    const onNewChange = vi.fn();
+    const { container, controller } = setup({ legend: { selection: { onChange: onOldChange } } });
+    try {
+      const panel = container.querySelector<HTMLElement>('.icharts-legend-selection')!;
+      const button = panel.querySelector<HTMLButtonElement>('button[aria-label="Expenses"]')!;
+      button.focus();
+      panel.scrollLeft = 42;
+      expect(document.activeElement).toBe(button);
+
+      const nextOptions: LineChartOptions = {
+        legend: {
+          selection: { selected: ['Expenses'], onChange: onNewChange },
+          formatLabel: (name) => ({ segments: [{ text: `${name} updated` }] }),
+        },
+      };
+      controller.setExplicitSelected(nextOptions);
+      controller.prepare({ legend: { show: true, data: ['Revenue', 'Expenses'] }, color: ['green', 'purple'] }, nextOptions);
+      controller.render(nextOptions);
+      controller.prepare({ legend: { show: true, data: ['Revenue', 'Expenses'] }, color: ['green', 'purple'] }, nextOptions);
+      controller.render(nextOptions);
+
+      expect(container.querySelector('.icharts-legend-selection')).toBe(panel);
+      expect(panel.querySelector('button[aria-label="Expenses"]')).toBe(button);
+      expect(document.activeElement).toBe(button);
+      expect(panel.scrollLeft).toBe(42);
+      expect(button.textContent).toBe('Expenses updated');
+      expect(button.querySelector('span')?.style.backgroundColor).toBe('purple');
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+      button.click();
+      expect(onOldChange).not.toHaveBeenCalled();
+      expect(onNewChange).toHaveBeenCalledExactlyOnceWith({ name: 'Expenses', active: false, selected: [] });
+    } finally {
+      controller.dispose();
+      container.remove();
+    }
+  });
+
+  it('restores focus after a retained button moves within a shadow root', () => {
+    const host = document.createElement('div');
+    const root = host.attachShadow({ mode: 'open' });
+    const container = document.createElement('div');
+    root.appendChild(container);
+    document.body.appendChild(host);
+    const options: LineChartOptions = { legend: { position: 'left', selection: {} } };
+    const { controller } = setup(options, container);
+    try {
+      const panel = container.querySelector<HTMLElement>('.icharts-legend-selection')!;
+      const button = panel.querySelector<HTMLButtonElement>('button[aria-label="Expenses"]')!;
+      const oldButton = panel.querySelector<HTMLButtonElement>('button[aria-label="Revenue"]')!;
+      button.focus();
+      panel.scrollTop = 38;
+      expect(root.activeElement).toBe(button);
+
+      controller.prepare({ legend: { show: true, data: ['Expenses', 'Profit', 'Revenue'] } }, options);
+      controller.render(options);
+      expect([...panel.querySelectorAll('button')].map((item) => item.getAttribute('aria-label')))
+        .toEqual(['Expenses', 'Profit', 'Revenue']);
+      expect(panel.firstElementChild).toBe(button);
+      expect(panel.lastElementChild).toBe(oldButton);
+      expect(root.activeElement).toBe(button);
+      expect(panel.scrollTop).toBe(38);
+
+      controller.prepare({ legend: { show: true, data: ['Profit', 'Revenue'] } }, options);
+      controller.render(options);
+      expect(button.isConnected).toBe(false);
+      expect(root.activeElement).not.toBe(button);
+    } finally {
+      controller.dispose();
+      host.remove();
+    }
+  });
+
+  it('updates panel layout in place and clears the overlay when selection mode is disabled', () => {
+    const container = document.createElement('div');
+    container.style.position = 'static';
+    const { controller } = setup({ legend: { position: 'right', selection: {} } }, container);
+    try {
+      const panel = container.querySelector<HTMLElement>('.icharts-legend-selection')!;
+      expect(container.style.position).toBe('relative');
+      expect(panel.style.width).not.toBe('');
+      expect(panel.style.left).toBe('');
+      panel.scrollTop = 27;
+
+      const nextOptions: LineChartOptions = { legend: { position: 'top', selection: {} } };
+      controller.prepare({ legend: { show: true, data: ['Revenue', 'Expenses'] } }, nextOptions);
+      controller.render(nextOptions);
+      expect(container.querySelector('.icharts-legend-selection')).toBe(panel);
+      expect(panel.style.width).toBe('');
+      expect(panel.style.bottom).toBe('');
+      expect(panel.style.left).not.toBe('');
+      expect(panel.scrollTop).toBe(0);
+
+      controller.prepare({ legend: { show: true, data: ['Revenue', 'Expenses'] } }, {});
+      controller.render({});
+      expect(container.querySelector('.icharts-legend-selection')).toBeNull();
+      expect(container.style.position).toBe('static');
+    } finally {
+      controller.dispose();
+      container.remove();
+    }
   });
 });
