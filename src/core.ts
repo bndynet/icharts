@@ -48,6 +48,16 @@ interface ChartInput {
   theme?: { name: string; pin: string | undefined };
 }
 
+/** Resolve both the render theme and whether the request can pin the chart. */
+function resolveChartTheme(options: AnyChartOptions) {
+  const requested = options.theme;
+  const name = resolveThemeName(requested);
+  return {
+    options: requested !== undefined && requested !== name ? { ...options, theme: name } : options,
+    theme: { name, pin: requested === name ? name : undefined },
+  };
+}
+
 // NOTE: `@echarts-x/custom-word-cloud` + `@echarts-x/custom-liquid-fill`
 // are NOT imported here. Both packages touch `window` / `document` at
 // module-load time, which would break the SSR-safe
@@ -212,13 +222,14 @@ export class IChart implements IChartInstance {
     options: AnyChartOptions = {},
   ) {
     ensureThemesRegistered();
+    const resolvedTheme = resolveChartTheme(options);
     this._type = type;
     this._data = data;
-    this._options = options;
+    this._options = resolvedTheme.options;
     this._container = container;
-    this._legendSelection = new LegendSelectionController(container, options);
-    this._explicitTheme = options.theme;
-    this._activeTheme = resolveThemeName(options.theme);
+    this._legendSelection = new LegendSelectionController(container, this._options);
+    this._explicitTheme = resolvedTheme.theme.pin;
+    this._activeTheme = resolvedTheme.theme.name;
     this._inShadowDom =
       typeof ShadowRoot !== 'undefined' &&
       container.getRootNode() instanceof ShadowRoot;
@@ -275,15 +286,13 @@ export class IChart implements IChartInstance {
           : newData;
     }
     const options = newOptions ? { ...this._options, ...newOptions } : this._options;
-    const theme = newOptions && 'theme' in newOptions
-      ? { name: resolveThemeName(newOptions.theme), pin: newOptions.theme }
-      : undefined;
+    const renderOptions = newOptions && 'theme' in newOptions ? resolveChartTheme(options) : { options };
 
     // Measure the gap between accepted updates for streaming animation.
     const now = performance.now();
     const observedFrameMs =
       this._lastUpdateAt !== null ? now - this._lastUpdateAt : undefined;
-    this._applyInput({ type, data, options, optionsPatch: newOptions, updatedAt: now, theme }, {
+    this._applyInput({ type, data, ...renderOptions, optionsPatch: newOptions, updatedAt: now }, {
       observedFrameMs,
       maxRaceGridRight: this._maxGridRight || undefined,
     });
@@ -381,8 +390,7 @@ export class IChart implements IChartInstance {
   setTheme(theme: string): void {
     this._applyInput({
       data: this._data,
-      options: { ...this._options, theme },
-      theme: { name: resolveThemeName(theme), pin: theme },
+      ...resolveChartTheme({ ...this._options, theme }),
     });
   }
 
@@ -422,8 +430,7 @@ export class IChart implements IChartInstance {
   clearTheme(): void {
     this._applyInput({
       data: this._data,
-      options: { ...this._options, theme: undefined },
-      theme: { name: resolveThemeName(undefined), pin: undefined },
+      ...resolveChartTheme({ ...this._options, theme: undefined }),
     });
   }
 

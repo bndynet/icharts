@@ -96,13 +96,13 @@ theme notification before reporting any chart errors to the caller.
 ### Theme precedence
 
 `options.theme` (at creation or through `update`) and `chart.setTheme(name)`
-pin a chart (`_explicitTheme`). Global theme changes — `switchTheme()`,
+pin a chart (`_explicitTheme`) when the name is registered. Global theme changes — `switchTheme()`,
 `configure({ theme })`, attribute / media-query sync — only repaint charts
 without a pin; `switchTheme(name, { force: true })` overrides them for one
-call, and `chart.clearTheme()` removes the pin. Unknown theme names resolve
-to the active theme (`switchTheme()` ignores them with a one-time warning),
-so the ECharts theme, palette and tokens can never come from two different
-definitions.
+call, and `chart.clearTheme()` removes the pin. Requesting an unknown theme
+on a chart also removes the pin and uses the active global theme. Unknown
+names warn once. `switchTheme()` leaves the active theme unchanged when
+given an unknown name.
 
 ### What one `_apply()` does, in order
 
