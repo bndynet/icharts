@@ -5,6 +5,7 @@
  * light or dark?" so they cannot be dropped from `index-core.ts` (which
  * `index.ts` re-exports in full) without a failing test.
  */
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   getTheme,
@@ -24,6 +25,21 @@ import {
   type ChartThemeColors,
   type ColorMode,
 } from './index-core.js';
+
+it('only documents dynamic imports exported by the package', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    name: string;
+    exports: Record<string, unknown>;
+  };
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const imports = [...readme.matchAll(/\bawait\s+import\(\s*['"]([^'"]+)['"]\s*\)/g)]
+    .map((match) => match[1])
+    .filter((specifier) => specifier === manifest.name || specifier.startsWith(`${manifest.name}/`));
+  expect(imports).toContain(manifest.name);
+  for (const specifier of imports) {
+    expect(Object.keys(manifest.exports)).toContain(`.${specifier.slice(manifest.name.length)}`);
+  }
+});
 
 describe('@bndynet/icharts/core — theme introspection API', () => {
   it('exposes the explicit light/dark helpers', () => {

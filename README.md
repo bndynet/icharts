@@ -309,12 +309,11 @@ The SSR-safe entry deliberately does NOT auto-register the
 
   For the **client** path under `/core`, the same `installLiquidProgress()`
   call works from a client-only branch (`onMounted`, `useEffect`, …).
-  Or simply pull in the main entry via dynamic import — that registers
-  liquidprogress + wordcloud both:
+  The browser entry registers both liquid-progress and wordcloud. Load it
+  from a client-only hook before creating either chart:
 
   ```ts
-  await import('@bndynet/icharts');                          // both plugins
-  await import('@bndynet/icharts/dist/installers/index.js'); // narrower, same effect
+  await import('@bndynet/icharts');
   ```
 
 - **`wordcloud` (browser-only):** the `@echarts-x/custom-word-cloud`

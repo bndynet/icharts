@@ -29,14 +29,9 @@
  * `echarts.use(...)` is idempotent (it dedupes registrations by
  * class identity) so loading this module multiple times is harmless.
  *
- * SSR consumers who use `/core` but still need wordcloud or
- * liquid-progress on the client should either:
- *
- *   - Import `@bndynet/icharts` from a client-only code path
- *     (`onMounted`, `useEffect`, `'use client'`), OR
- *   - Import this module explicitly:
- *       `await import('@bndynet/icharts/dist/installers/index.js')`
- *     before constructing the chart on the client.
+ * Consumers who use `/core` can import `@bndynet/icharts` from a client-only
+ * code path (`onMounted` or `useEffect`) to load both installers. The public
+ * `/core` entry also exposes `installLiquidProgress()` for that plugin alone.
  */
 import * as echarts from 'echarts';
 import wordCloudInstaller from '@echarts-x/custom-word-cloud';
