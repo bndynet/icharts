@@ -14,6 +14,11 @@ ECharts instance and re-runs container-aware adapter sizing. Set
 available, the engine listens for window resizes; call `chart.resize()` after
 container-only layout changes in that fallback environment.
 
+Assigning a new `<i-chart>.options` object replaces the previous component
+options, including clearing settings omitted from the new object. The
+imperative `chart.update(data, options)` method applies the supplied options
+as a patch. Pass `undefined` for an individual setting to clear it there.
+
 ```ts
 {
   /**

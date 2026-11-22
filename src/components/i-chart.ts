@@ -104,6 +104,7 @@ export class IChartElement extends LitElement {
   private hasEngineStatus = false;
 
   private engine: IChart | null = null;
+  private appliedOptions?: { value: AnyChartOptions; keys: string[] };
   private globalStatusCleanup: (() => void) | null = null;
   private statusContainer: HTMLElement | null = null;
   private readonly statusChangeListener = (event: Event): void => {
@@ -169,8 +170,11 @@ export class IChartElement extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    if (!this.engine && changed.has('options') && 'status' in this.options) {
-      this.engineStatus = this.options.status ?? { type: 'ready' };
+    if (!this.engine && changed.has('options')) {
+      const previous = changed.get('options') as AnyChartOptions | undefined;
+      if ('status' in this.options || (previous && 'status' in previous)) {
+        this.engineStatus = this.options.status ?? { type: 'ready' };
+      }
     }
   }
 
@@ -183,7 +187,7 @@ export class IChartElement extends LitElement {
       changed.has('data') ||
       changed.has('options')
     ) {
-      this.renderChart(changed.has('options'));
+      this.renderChart();
     } else if (changed.has('status')) {
       const status = this.currentStatus();
       this.engine?.setStatus(status);
@@ -202,6 +206,7 @@ export class IChartElement extends LitElement {
     this.statusContainer = null;
     this.engine?.dispose();
     this.engine = null;
+    this.appliedOptions = undefined;
   }
 
   /** Expose the underlying chart instance for advanced usage. */
@@ -209,15 +214,19 @@ export class IChartElement extends LitElement {
     return this.engine;
   }
 
-  private renderChart(optionsChanged: boolean): void {
+  private renderChart(): void {
     const container = this.shadowRoot?.querySelector(
       '.ichart-container',
     ) as HTMLElement | null;
     if (!container) return;
     this.bindStatusListener(container);
 
+    const options = this.options;
+    const patch = this.engine ? this.optionsPatch(options) : undefined;
     if (!this.data) {
-      const status = this.currentStatus();
+      const status: ChartStatus = patch && 'status' in patch
+        ? patch.status ?? { type: 'ready' }
+        : this.currentStatus();
       this.engine?.setStatus(status);
       this.engineStatus = status;
       return;
@@ -225,16 +234,16 @@ export class IChartElement extends LitElement {
 
     if (!this.engine) {
       this.engine = new IChart(container, this.type, this.data, {
-        ...this.optionsWithStatusRenderer(),
+        ...this.optionsWithStatusRenderer(options),
         status: this.currentStatus(),
       });
     } else {
       this.engine.setType(this.type);
-      this.engine.update(
-        this.data,
-        optionsChanged ? this.optionsWithStatusRenderer() : undefined,
-      );
+      this.engine.update(this.data, patch);
       this.engine.setStatus(this.currentStatus());
+    }
+    if (this.appliedOptions?.value !== options) {
+      this.appliedOptions = { value: options, keys: Object.keys(options) };
     }
   }
 
@@ -251,10 +260,23 @@ export class IChartElement extends LitElement {
     this.statusContainer.addEventListener('ichartstatuschange', this.statusChangeListener);
   }
 
-  private optionsWithStatusRenderer(): AnyChartOptions {
-    if (this.options.statusRenderer) return this.options;
+  private optionsPatch(options: AnyChartOptions): AnyChartOptions | undefined {
+    if (this.appliedOptions?.value === options) return undefined;
+
+    // Assigning the component property replaces its options. Translate keys
+    // that were removed into clears for the imperative update's patch API.
+    const removed = Object.fromEntries((this.appliedOptions?.keys ?? [])
+      .filter((key) => !Object.prototype.hasOwnProperty.call(options, key))
+      .map((key) => [key, undefined]));
+    const patch = { ...removed, ...this.optionsWithStatusRenderer(options) };
+    if (this.status && 'status' in patch) patch.status = this.status;
+    return patch;
+  }
+
+  private optionsWithStatusRenderer(options: AnyChartOptions): AnyChartOptions {
+    if (options.statusRenderer) return options;
     return {
-      ...this.options,
+      ...options,
       statusRenderer: (_status, layer) => {
         // The Web Component renders its named slots in Lit's static template;
         // keep the imperative overlay hidden while still using the shared
