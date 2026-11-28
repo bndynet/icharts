@@ -92,6 +92,16 @@ describe('renderChartToSVGString — output shape', () => {
 });
 
 describe('renderChartToSVGString — adapter output reaches the markup', () => {
+  it('keeps the browser ARIA description out of headless SVG markup', () => {
+    const description = 'CPU usage over the past 60 seconds';
+    const svg = renderChartToSVGString('line', lineData, { width: 480, height: 280 }, {
+      aria: { description },
+    });
+    expect(svg).toMatch(/^<svg\b/);
+    expect(svg).not.toContain(description);
+    expect(svg).not.toContain('aria-label');
+  });
+
   it('applies the common animation switch to pie SVG output', () => {
     const size = { width: 480, height: 280 };
     expect(renderChartToSVGString('pie', pieData, size, { animation: false }))

@@ -428,7 +428,7 @@ All options fields are optional. Each chart type extends the base `ChartOptions`
 
 `createChart` accepts `AnyChartOptions` — a chart-specific literal type-checks without importing the subtype. For stricter validation, import the matching `XxxChartOptions` and annotate explicitly.
 
-Cross-cutting fields (`theme`, `title`, `padding`, `colors`, `colorMap`, `labelFontSize`, `animation`, `animationDuration`, `animationDurationUpdate`, `tooltip`, `status`, `statusRenderer`, `echarts`): [docs/chart-options-common.md](docs/chart-options-common.md).
+Cross-cutting fields (`theme`, `title`, `padding`, `colors`, `colorMap`, `labelFontSize`, `animation`, `animationDuration`, `animationDurationUpdate`, `aria`, `tooltip`, `status`, `statusRenderer`, `echarts`): [docs/chart-options-common.md](docs/chart-options-common.md).
 
 Internal design notes: [docs/COLORS.md](docs/COLORS.md) (color pipeline), [docs/LAYOUT.md](docs/LAYOUT.md) (title + legend layout).
 

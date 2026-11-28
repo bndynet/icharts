@@ -1,6 +1,7 @@
 import type * as echarts from 'echarts';
 import type { ChartData, ChartOptions, XYData } from '../types.js';
 import { applyChartAnimationOptions } from './common/animation.js';
+import { applyChartAriaOptions } from './common/aria.js';
 
 /**
  * Cleanup callback an adapter's `onInit` may return. The engine runs it on
@@ -236,7 +237,8 @@ export function resolveEChartsOption(
     );
   }
   const resolved = adapter.resolve(data, options, ctx);
-  const option = applyChartAnimationOptions(resolved.option, options);
+  const animated = applyChartAnimationOptions(resolved.option, options);
+  const option = applyChartAriaOptions(animated, options.aria);
   return option === resolved.option ? resolved : { ...resolved, option };
 }
 

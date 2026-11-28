@@ -22,6 +22,7 @@ import type {
 } from './types.js';
 import { applyConfiguredFontFamilyToOption } from './adapters/common/font-family.js';
 import { ANIMATION_OPTION_KEYS } from './adapters/common/animation.js';
+import { isChartAriaLabelEnabled } from './adapters/common/aria.js';
 import {
   ensureThemesRegistered,
   resolveThemeName,
@@ -86,6 +87,8 @@ export class IChart implements IChartInstance {
   private ecInstance: echarts.ECharts;
   private _appliedComponents: Record<string, unknown> = {};
   private _appliedAnimationOptions: (typeof ANIMATION_OPTION_KEYS)[number][] = [];
+  private _appliedAriaOption: unknown;
+  private _restoreAriaAttributes?: () => void;
   private _type: string;
   private _pendingType: string | undefined;
   private _data: ChartData;
@@ -533,6 +536,7 @@ export class IChart implements IChartInstance {
       this._sentinel?.remove();
       this._sentinel = null;
       this._disconnectAutoResize();
+      this._clearAriaAttributes();
       this._legendSelection.dispose();
       // Run the adapter's final teardown before ECharts disposes its instance.
       this._runApplyCleanup();
@@ -738,15 +742,32 @@ export class IChart implements IChartInstance {
     this._observeGridRight(option);
     // ECharts keeps omitted top-level fields when merging options.
     const animationRemoved = this._appliedAnimationOptions.some((key) => option[key] === undefined);
-    const replaceAll = replacePrevious || legendModeChanged || animationRemoved || (notMerge ?? true);
+    const aria = option.aria ?? undefined;
+    // Clear the shared fields in place so toggling ARIA preserves live series.
+    const ariaReset = aria === undefined && this._appliedAriaOption !== undefined
+      ? { enabled: false, label: { description: null } }
+      : undefined;
+    const ariaRemoved = hasRemovedOptionField(this._appliedAriaOption, aria ?? ariaReset);
+    const replaceAll = replacePrevious || legendModeChanged || animationRemoved || ariaRemoved || (notMerge ?? true);
     const replaceMerge = replaceAll ? [] : MERGEABLE_COMPONENTS.filter((key) =>
       hasRemovedComponentOptions(this._appliedComponents[key], option[key]));
-    const outgoing = preserveNativeInteractions(option, interaction.state, interaction.reset ?? {}, replaceAll);
+    const next = !replaceAll && ariaReset ? { ...option, aria: ariaReset } : option;
+    const outgoing = preserveNativeInteractions(next, interaction.state, interaction.reset ?? {}, replaceAll);
+    const ariaLabelEnabled = isChartAriaLabelEnabled(aria);
+    if (ariaLabelEnabled) {
+      this._restoreAriaAttributes ??= captureAriaAttributes(this._container);
+      const series = outgoing.series;
+      // ECharts may leave the previous label in place if there are no series.
+      if (series == null || (Array.isArray(series) && series.length === 0)) this._restoreAriaAttributes?.();
+    }
     if (replaceMerge.length > 0) {
       this.ecInstance.setOption(outgoing, { notMerge: false, replaceMerge });
     } else {
       this.ecInstance.setOption(outgoing, replaceAll);
     }
+    // ECharts sets the attributes on enable, but leaves them on disable.
+    if (!ariaLabelEnabled) this._clearAriaAttributes();
+    this._appliedAriaOption = aria;
     this._appliedComponents = Object.fromEntries(MERGEABLE_COMPONENTS.map((key) => [key, option[key]]));
     this._appliedAnimationOptions = ANIMATION_OPTION_KEYS.filter((key) => option[key] !== undefined);
     this._legendSelection.render(this._options);
@@ -758,6 +779,11 @@ export class IChart implements IChartInstance {
     this._runApplyCleanup();
     const cleanup = onInit?.(this.ecInstance);
     this._applyCleanup = typeof cleanup === 'function' ? cleanup : null;
+  }
+
+  private _clearAriaAttributes(): void {
+    this._restoreAriaAttributes?.();
+    this._restoreAriaAttributes = undefined;
   }
 
   /**
@@ -873,6 +899,17 @@ export class IChart implements IChartInstance {
       this._maxGridRight = right;
     }
   }
+}
+
+function captureAriaAttributes(container: HTMLElement): (() => void) | undefined {
+  if (typeof container.getAttribute !== 'function') return undefined;
+  const attributes = (['role', 'aria-label'] as const).map((name) => [name, container.getAttribute(name)] as const);
+  return () => {
+    for (const [name, value] of attributes) {
+      if (value === null) container.removeAttribute(name);
+      else container.setAttribute(name, value);
+    }
+  };
 }
 
 function hasRemovedComponentOptions(previous: unknown, next: unknown): boolean {

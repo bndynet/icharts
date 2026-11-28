@@ -42,6 +42,25 @@ Plugin-specific motion keeps its own settings. ECharts-driven effects such
 as the liquid progress wave use ECharts keyframes, so the ECharts switch
 also controls their playback.
 
+#### Screen-reader descriptions
+
+Supply `aria` to enable browser chart labeling. For `createChart()`, pass it
+in the fourth argument. For `<i-chart>`, set it on the `options` property.
+
+```ts
+createChart(el, 'line', data, {
+  aria: { description: 'CPU usage over the past 60 seconds' },
+});
+```
+
+Use `aria: { enabled: true }` for an ECharts-generated description. Use
+`chart.updateOptions({ aria: { enabled: false } })` or clear `aria` to turn
+labeling off. Explicit `echarts.aria` settings take precedence. For SVG from
+`renderChartToSVGString()`, supply an accessible name where you embed it, for
+example using `alt` text on an `<img>`.
+
+#### Option reference
+
 ```ts
 {
   /**
@@ -53,6 +72,10 @@ also controls their playback.
   animation?: boolean;               // global ECharts animation switch
   animationDuration?: number;        // entry animation duration in ms
   animationDurationUpdate?: number;  // update animation duration in ms
+  aria?: {
+    enabled?: boolean;               // defaults to true when aria is supplied
+    description?: string;            // falls back to ECharts' generated description
+  };
 
   // Appearance
   theme?: string;                    // 'light' (default) | 'dark' | custom; pinned

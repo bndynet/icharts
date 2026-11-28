@@ -58,6 +58,14 @@ export interface ChartOptions {
   /** Update animation duration in milliseconds. `0` skips it. Race variants can override it. */
   animationDurationUpdate?: number;
 
+  /** Browser screen-reader labeling via ECharts. Omit to leave it off. */
+  aria?: {
+    /** Defaults to `true` when `aria` is supplied. */
+    enabled?: boolean;
+    /** Plain-text description. Omit to let ECharts generate one. */
+    description?: string;
+  };
+
   /** Registered theme to pin. An unknown name falls back to following the global theme. */
   theme?: string;
   /** Chart title. Pass a plain string as shorthand or a TitleOptions object for full control. */
