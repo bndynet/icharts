@@ -19,6 +19,21 @@ const data = {
 };
 
 describe('race option updates', () => {
+  it('restores default animation after clearing the switch on a live race chart', () => {
+    const chart = createChart({} as HTMLElement, 'line', data, { variant: 'race' });
+    try {
+      const ec = chart.getEChartsInstance();
+      const defaultAnimation = ec.getOption().animation;
+      chart.updateOptions({ animation: false });
+      expect(ec.getOption().animation).toBe(false);
+
+      chart.updateOptions({ animation: undefined });
+      expect(ec.getOption().animation).toBe(defaultAnimation);
+    } finally {
+      chart.dispose();
+    }
+  });
+
   it.each(['line', 'bar'] as const)('clears removed %s components and preserves series models', (type) => {
     const chart = createChart({} as HTMLElement, type, data, {
       variant: 'race',

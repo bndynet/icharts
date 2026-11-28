@@ -138,11 +138,6 @@ export function isXYData(data: ChartData): data is XYData {
  */
 export interface XYChartOptions extends ChartOptions {
   stacked?: boolean;
-  /**
-   * Global ECharts animation switch for XY charts. When omitted, dense
-   * explicit value-axis payloads automatically default to `false`.
-   */
-  animation?: boolean;
   xAxis?: AxisOptions;
   yAxis?: AxisOptions;
   /** Per-series overrides keyed by series name (or `'*'` for all). */

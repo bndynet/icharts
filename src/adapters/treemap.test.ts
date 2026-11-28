@@ -5,6 +5,7 @@ import type {
   TooltipContextItem,
 } from '../types.js';
 import { isTreemapData } from '../types.js';
+import { resolveEChartsOption } from './index.js';
 import { resolveTreemapOptions } from './treemap.js';
 
 type TooltipFormatter = (
@@ -33,6 +34,16 @@ const sample: TreemapData = [
   },
   { name: 'Other', value: 40 },
 ];
+
+it('uses the chart-wide animation setting for native treemap transitions', () => {
+  const { option } = resolveEChartsOption('treemap', sample, { animation: false });
+  expect(option).toMatchObject({ animation: false, series: [{ animation: false }] });
+
+  const rawOverride = resolveEChartsOption('treemap', sample, {
+    animation: false, echarts: { animation: true },
+  }).option;
+  expect(rawOverride).toMatchObject({ animation: true, series: [{ animation: true }] });
+});
 
 describe('isTreemapData', () => {
   it('accepts a non-empty array of named items', () => {

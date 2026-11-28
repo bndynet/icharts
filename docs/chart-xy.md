@@ -143,7 +143,6 @@ explicit `interval` on the right axis to use its own tick spacing.
     markLines?: ('average' | 'max' | 'min')[];
     markPoints?: ('max' | 'min')[];
   }>;
-  animation?: boolean;               // override the automatic large-data default
   dataZoom?: boolean | DataZoomOptions | DataZoomOptions[];
   toolbox?: ToolboxOptions;
 }
@@ -189,8 +188,9 @@ current payload size, without changing category/time chart defaults:
 - A value-axis line series defaults to `showPoints: false`, as dense numeric
   data rarely benefits from hundreds of thousands of point symbols.
 
-Every automatic value can still be overridden explicitly with `animation`,
-`showPoints`, `progressive`, or `progressiveThreshold`. `dataZoom` and
+Every automatic value can still be overridden explicitly with the inherited
+[`animation`](chart-options-common.md#chartoptions-cross-cutting-base-for-every-chart)
+option, `showPoints`, `progressive`, or `progressiveThreshold`. `dataZoom` and
 `toolbox` remain opt-in because they change interaction and layout rather than
 just rendering cost. Progressive rendering is passed to ECharts as-is; its
 effectiveness depends on the ECharts series type and renderer. The library does

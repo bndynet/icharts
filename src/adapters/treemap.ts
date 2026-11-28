@@ -224,6 +224,11 @@ export function resolveTreemapOptions(
     series.leafDepth = options.leafDepth;
   }
 
+  // ECharts treemap has a series-local animation default that shadows the root.
+  const rawAnimation = options.echarts?.animation;
+  const animation = rawAnimation === undefined ? options.animation : rawAnimation;
+  if (typeof animation === 'boolean') series.animation = animation;
+
   const eOption: Record<string, unknown> = {
     title: buildTitle(options),
     tooltip,

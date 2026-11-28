@@ -20,6 +20,16 @@ imperative `chart.updateOptions(options)` method applies the supplied options
 as a shallow patch. Data methods accept the same patch under `{ options }`.
 Pass `undefined` for an individual setting to clear it.
 
+Set `animation: false` on any chart type to disable ECharts animation. Use
+`chart.updateOptions({ animation: true })` to enable it on a live chart, or
+pass `animation: undefined` to restore the chart's default. A raw
+`echarts.animation` value takes precedence. Animation timing still follows
+the chart type and variant.
+
+Plugin-specific motion keeps its own settings. ECharts-driven effects such
+as the liquid progress wave use ECharts keyframes, so the ECharts switch
+also controls their playback.
+
 ```ts
 {
   /**
@@ -28,6 +38,7 @@ Pass `undefined` for an individual setting to clear it.
    * while they have zero size and resized when they become visible again.
    */
   autoResize?: boolean;
+  animation?: boolean;               // global ECharts animation switch
 
   // Appearance
   theme?: string;                    // 'light' (default) | 'dark' | custom; pinned

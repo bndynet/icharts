@@ -84,6 +84,7 @@ function resolveChartTheme(options: AnyChartOptions) {
 export class IChart implements IChartInstance {
   private ecInstance: echarts.ECharts;
   private _appliedComponents: Record<string, unknown> = {};
+  private _hasAppliedAnimationOption = false;
   private _type: string;
   private _pendingType: string | undefined;
   private _data: ChartData;
@@ -734,7 +735,9 @@ export class IChart implements IChartInstance {
     const legendModeChanged = this._legendSelection.prepare(option, this._options);
     applyConfiguredFontFamilyToOption(option, getConfig().fontFamily);
     this._observeGridRight(option);
-    const replaceAll = replacePrevious || legendModeChanged || (notMerge ?? true);
+    // ECharts keeps omitted top-level fields when merging options.
+    const animationRemoved = this._hasAppliedAnimationOption && option.animation === undefined;
+    const replaceAll = replacePrevious || legendModeChanged || animationRemoved || (notMerge ?? true);
     const replaceMerge = replaceAll ? [] : MERGEABLE_COMPONENTS.filter((key) =>
       hasRemovedComponentOptions(this._appliedComponents[key], option[key]));
     const outgoing = preserveNativeInteractions(option, interaction.state, interaction.reset ?? {}, replaceAll);
@@ -744,6 +747,7 @@ export class IChart implements IChartInstance {
       this.ecInstance.setOption(outgoing, replaceAll);
     }
     this._appliedComponents = Object.fromEntries(MERGEABLE_COMPONENTS.map((key) => [key, option[key]]));
+    this._hasAppliedAnimationOption = option.animation !== undefined;
     this._legendSelection.render(this._options);
     this._rebindAsyncTooltipDismiss(option);
     this._rebindEvents();

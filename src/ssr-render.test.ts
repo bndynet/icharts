@@ -92,6 +92,14 @@ describe('renderChartToSVGString — output shape', () => {
 });
 
 describe('renderChartToSVGString — adapter output reaches the markup', () => {
+  it('applies the common animation switch to pie SVG output', () => {
+    const size = { width: 480, height: 280 };
+    expect(renderChartToSVGString('pie', pieData, size, { animation: false }))
+      .not.toContain('@keyframes');
+    expect(renderChartToSVGString('pie', pieData, size, { animation: true }))
+      .toContain('@keyframes');
+  });
+
   it('renders the configured title text', () => {
     const svg = renderChartToSVGString(
       'line',

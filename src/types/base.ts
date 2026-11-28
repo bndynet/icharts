@@ -37,7 +37,7 @@ export enum ChartType {
 /**
  * Cross-cutting options shared by every chart type.
  *
- * Only fields actually consulted by every built-in adapter live here. Anything
+ * Only fields with chart-independent behavior live here. Anything
  * chart-specific (axes, stacking, variants, slice/gauge/race namespaces,
  * legend/grid for charts that don't render them) belongs on the per-chart
  * `XxxChartOptions` subtype.
@@ -50,6 +50,9 @@ export interface ChartOptions {
    * Enabled by default. Set to `false` when managing `chart.resize()` yourself.
    */
   autoResize?: boolean;
+
+  /** Enable or disable ECharts animation. Omit to use the chart's default. */
+  animation?: boolean;
 
   /** Registered theme to pin. An unknown name falls back to following the global theme. */
   theme?: string;

@@ -234,7 +234,15 @@ export function resolveEChartsOption(
         `See the expected data format in docs/chart-*.md (or the chart's data type).`,
     );
   }
-  return adapter.resolve(data, options, ctx);
+  const resolved = adapter.resolve(data, options, ctx);
+  const animation = options.animation;
+  // Adapters already merged the raw ECharts override at this point.
+  if (
+    typeof animation !== 'boolean' ||
+    options.echarts?.animation !== undefined ||
+    resolved.option.animation === animation
+  ) return resolved;
+  return { ...resolved, option: { ...resolved.option, animation } };
 }
 
 // ---------------------------------------------------------------------------
