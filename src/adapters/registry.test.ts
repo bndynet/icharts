@@ -119,3 +119,12 @@ describe('resolveEChartsOption errors', () => {
     expect(message).not.toContain('abc');
   });
 });
+
+it('overrides tree series timing only for explicit durations', () => {
+  const data = { name: 'root', children: [{ name: 'leaf' }] };
+  expect(resolveEChartsOption('tree', data, {}).option).toMatchObject({
+    series: [{ animationDuration: 550, animationDurationUpdate: 750 }],
+  });
+  expect(resolveEChartsOption('tree', data, { animationDuration: NaN, animationDurationUpdate: 0 }).option)
+    .toMatchObject({ series: [{ animationDuration: 550, animationDurationUpdate: 0 }] });
+});

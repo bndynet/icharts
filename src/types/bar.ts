@@ -25,13 +25,9 @@ export interface BarRaceOptions {
   /**
    * Transition duration (ms) between consecutive frames.
    *
-   * Leave unset — the library auto-measures the interval between your
-   * `chart.setData(frame)` calls and uses that as the animation duration
-   * (clamped to [80, 3000] ms). Pass an explicit value only to override
-   * the measured cadence (e.g. to deliberately slow down a fast stream
-   * for readability).
-   *
-   * Default for the very first transition (no prior tick to measure): 500ms.
+   * Overrides the shared `animationDurationUpdate`. Raw ECharts durations
+   * take precedence. With no explicit duration, the gap between data calls
+   * is clamped to 80–3000 ms, with 500 ms used until a gap is available.
    */
   frameDuration?: number;
   /**

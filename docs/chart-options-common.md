@@ -23,8 +23,20 @@ Pass `undefined` for an individual setting to clear it.
 Set `animation: false` on any chart type to disable ECharts animation. Use
 `chart.updateOptions({ animation: true })` to enable it on a live chart, or
 pass `animation: undefined` to restore the chart's default. A raw
-`echarts.animation` value takes precedence. Animation timing still follows
-the chart type and variant.
+`echarts.animation` value takes precedence.
+
+`animationDuration` controls entry transitions, including the first render.
+`animationDurationUpdate` controls transitions for existing chart elements on
+variants that animate between frames. Both accept finite, non-negative
+millisecond values. Use `0` to skip the
+corresponding transition, or omit the setting to use the chart's default.
+Raw ECharts durations take precedence, including explicit series-level
+overrides. For the race variants, see [race animation timing](chart-xy.md#race-animation-timing).
+
+```ts
+chart.updateOptions({ animationDuration: 250, animationDurationUpdate: 150 });
+chart.updateOptions({ animationDurationUpdate: undefined }); // restore default update timing
+```
 
 Plugin-specific motion keeps its own settings. ECharts-driven effects such
 as the liquid progress wave use ECharts keyframes, so the ECharts switch
@@ -39,6 +51,8 @@ also controls their playback.
    */
   autoResize?: boolean;
   animation?: boolean;               // global ECharts animation switch
+  animationDuration?: number;        // entry animation duration in ms
+  animationDurationUpdate?: number;  // update animation duration in ms
 
   // Appearance
   theme?: string;                    // 'light' (default) | 'dark' | custom; pinned

@@ -20,6 +20,22 @@ const frame = { categories: ['A', 'B'], series: [{ name: 'Sales', data: [4, 9] }
 const badFrame = { categories: ['Bad'], series: null } as unknown as LineData;
 const container = () => ({}) as HTMLElement;
 
+it('restores the native gauge timing after clearing duration options', () => {
+  const chart = createChart(container(), 'gauge', { value: 10 });
+  try {
+    const ec = chart.getEChartsInstance();
+    const { animationDuration, animationDurationUpdate } = ec.getOption();
+
+    chart.patchData({ value: 15 }, { options: { animationDuration: 140, animationDurationUpdate: 170 } });
+    expect(ec.getOption()).toMatchObject({ animationDuration: 140, animationDurationUpdate: 170 });
+
+    chart.updateOptions({ animationDuration: undefined, animationDurationUpdate: undefined });
+    expect(ec.getOption()).toMatchObject({ animationDuration, animationDurationUpdate });
+  } finally {
+    chart.dispose();
+  }
+});
+
 describe('isolating chart update failures', () => {
   it('keeps the previous frame and leaves healthy charts eligible for global theme changes', () => {
     switchTheme('light');

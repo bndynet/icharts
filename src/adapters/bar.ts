@@ -2,6 +2,7 @@ import type { BarData, BarChartOptions } from '../types.js';
 import type { ChartSetupResult, RenderContext } from './index.js';
 import { resolveColors } from '../utils.js';
 import { resolveRaceFrameDuration, resolveRaceLabelHeadroom } from './common/race-utils.js';
+import { getAnimationDuration } from './common/animation.js';
 import { normalizeTimeValue } from './common/date-utils.js';
 import {
   applyAxisLabel,
@@ -152,9 +153,10 @@ function resolveBarRaceOptions(
   ctx?: RenderContext,
 ): ChartSetupResult {
   const race = options.race ?? {};
-  // Auto-measured by default: matches the consumer's data
-  // cadence. Explicit `race.frameDuration` still wins.
-  const frameDuration = resolveRaceFrameDuration(race.frameDuration, ctx);
+  const initialDuration = getAnimationDuration(options.animationDuration);
+  const configuredFrameDuration = getAnimationDuration(race.frameDuration) ??
+    getAnimationDuration(options.animationDurationUpdate);
+  const frameDuration = resolveRaceFrameDuration(configuredFrameDuration, ctx);
   const showValueLabel = race.showValueLabel ?? true;
   const xAxisShow = options.xAxis?.show;
   const yAxisShow = options.yAxis?.show;
@@ -228,8 +230,9 @@ function resolveBarRaceOptions(
     axisTick: { show: false },
     splitLine: { show: false },
     splitArea: { show: false },
-    animationDuration: 300,
-    animationDurationUpdate: 300,
+    // ECharts uses this axis model for the bars' rank movement.
+    animationDuration: options.echarts?.animationDuration ?? initialDuration ?? 300,
+    animationDurationUpdate: options.echarts?.animationDurationUpdate ?? configuredFrameDuration ?? 300,
     ...(yAxisShow !== undefined ? { show: yAxisShow } : {}),
     // `max` controls how many bars fit in the viewport. ECharts wants the
     // last *visible* index, so topN=10 → max=9. Omit when unset to show all.
@@ -261,7 +264,7 @@ function resolveBarRaceOptions(
     },
     yAxis: yAxisLiteral,
     series: [raceSeries],
-    animationDuration: 0,
+    animationDuration: initialDuration ?? 0,
     animationDurationUpdate: frameDuration,
     animationEasing: 'linear',
     animationEasingUpdate: 'linear',

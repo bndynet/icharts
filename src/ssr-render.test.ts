@@ -100,6 +100,22 @@ describe('renderChartToSVGString — adapter output reaches the markup', () => {
       .toContain('@keyframes');
   });
 
+  it('uses the shared pie duration and honors explicit native durations in SVG', () => {
+    const size = { width: 480, height: 280 };
+    const animatePie = { animation: true, animationDuration: 246 };
+    expect(renderChartToSVGString('pie', pieData, size, animatePie)).toContain(' 0.246s ');
+    expect(renderChartToSVGString('pie', pieData, size, {
+      ...animatePie, echarts: { animationDuration: 357 },
+    })).toContain(' 0.357s ');
+    expect(renderChartToSVGString('pie', pieData, size, {
+      ...animatePie,
+      echarts: {
+        animationDuration: 357,
+        series: [{ type: 'pie', data: pieData, animationDuration: 468 }],
+      },
+    })).toContain(' 0.468s ');
+  });
+
   it('renders the configured title text', () => {
     const svg = renderChartToSVGString(
       'line',

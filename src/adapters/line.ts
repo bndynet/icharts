@@ -28,6 +28,7 @@ import {
   resolveXAxisType,
 } from './common/index.js';
 import { resolveRaceFrameDuration, resolveRaceLabelHeadroom } from './common/race-utils.js';
+import { getAnimationDuration } from './common/animation.js';
 import { normalizeTimeValue } from './common/date-utils.js';
 import { buildBandPolygon, type BandSample } from './common/band-polygon.js';
 import {
@@ -139,9 +140,10 @@ function resolveLineRaceOptions(
   ctx?: RenderContext,
 ): ChartSetupResult {
   const race = options.race ?? {};
-  // Auto-measured by default: matches the consumer's data
-  // cadence. Explicit `race.frameDuration` still wins.
-  const frameDuration = resolveRaceFrameDuration(race.frameDuration, ctx);
+  const frameDuration = resolveRaceFrameDuration(
+    getAnimationDuration(race.frameDuration) ?? getAnimationDuration(options.animationDurationUpdate),
+    ctx,
+  );
   const showValueLabel = race.showValueLabel ?? true;
 
   // Match the heuristic from the default path, with the same `dateFormat`
@@ -232,7 +234,7 @@ function resolveLineRaceOptions(
     yAxis: buildYAxis(options, yAxisCount),
     tooltip: buildTooltip(options, 'axis', 'cross', isTime, ctx),
     series: [...series, ...bandSeries],
-    animationDuration: 0,
+    animationDuration: getAnimationDuration(options.animationDuration) ?? 0,
     animationDurationUpdate: frameDuration,
     animationEasing: 'linear',
     animationEasingUpdate: 'linear',

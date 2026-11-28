@@ -19,6 +19,40 @@ const data = {
 };
 
 describe('race option updates', () => {
+  it.each(['line', 'bar'] as const)('resolves each %s race timing override before measured cadence', (type) => {
+    const chart = createChart({} as HTMLElement, type, data, {
+      variant: 'race',
+      animationDuration: 110,
+      animationDurationUpdate: 0,
+      race: { frameDuration: 210 },
+      echarts: { animationDuration: 120, animationDurationUpdate: 220 },
+    });
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+    try {
+      const ec = chart.getEChartsInstance();
+      const setOption = vi.spyOn(ec, 'setOption');
+      expect(ec.getOption()).toMatchObject({ animationDuration: 120, animationDurationUpdate: 220 });
+      if (type === 'bar') expect(ec.getOption()).toMatchObject({ yAxis: [{ animationDurationUpdate: 220 }] });
+
+      chart.setData(data, { options: { echarts: undefined } });
+      expect(ec.getOption()).toMatchObject({ animationDuration: 110, animationDurationUpdate: 210 });
+
+      clock.mockReturnValue(1_320);
+      chart.setData(data, { options: { race: undefined } });
+      expect(ec.getOption().animationDurationUpdate).toBe(0);
+      if (type === 'bar') expect(ec.getOption()).toMatchObject({ yAxis: [{ animationDurationUpdate: 0 }] });
+
+      clock.mockReturnValue(1_640);
+      chart.setData(data, { options: { animationDurationUpdate: undefined, animationDuration: undefined } });
+      expect(ec.getOption()).toMatchObject({ animationDuration: 0, animationDurationUpdate: 320 });
+      expect(setOption.mock.lastCall?.[1]).toBe(false);
+      if (type === 'bar') expect(ec.getOption()).toMatchObject({ yAxis: [{ animationDurationUpdate: 300 }] });
+    } finally {
+      clock.mockRestore();
+      chart.dispose();
+    }
+  });
+
   it('restores default animation after clearing the switch on a live race chart', () => {
     const chart = createChart({} as HTMLElement, 'line', data, { variant: 'race' });
     try {

@@ -53,6 +53,10 @@ export interface ChartOptions {
 
   /** Enable or disable ECharts animation. Omit to use the chart's default. */
   animation?: boolean;
+  /** Entry animation duration in milliseconds, including the first render. `0` skips it. */
+  animationDuration?: number;
+  /** Update animation duration in milliseconds. `0` skips it. Race variants can override it. */
+  animationDurationUpdate?: number;
 
   /** Registered theme to pin. An unknown name falls back to following the global theme. */
   theme?: string;

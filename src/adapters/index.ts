@@ -1,5 +1,6 @@
 import type * as echarts from 'echarts';
 import type { ChartData, ChartOptions, XYData } from '../types.js';
+import { applyChartAnimationOptions } from './common/animation.js';
 
 /**
  * Cleanup callback an adapter's `onInit` may return. The engine runs it on
@@ -235,14 +236,8 @@ export function resolveEChartsOption(
     );
   }
   const resolved = adapter.resolve(data, options, ctx);
-  const animation = options.animation;
-  // Adapters already merged the raw ECharts override at this point.
-  if (
-    typeof animation !== 'boolean' ||
-    options.echarts?.animation !== undefined ||
-    resolved.option.animation === animation
-  ) return resolved;
-  return { ...resolved, option: { ...resolved.option, animation } };
+  const option = applyChartAnimationOptions(resolved.option, options);
+  return option === resolved.option ? resolved : { ...resolved, option };
 }
 
 // ---------------------------------------------------------------------------

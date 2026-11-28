@@ -112,7 +112,7 @@ given an unknown name.
 2. beginColorRender(this, theme) … resolveEChartsOption(...) … endColorRender(this)
      (try/finally — brackets the resolve in a color render session so the names
       it resolves under `consistentColors` become this chart's refcounted lease)
-     → { option, onInit?, notMerge? } with the common animation switch applied
+     → { option, onInit?, notMerge? } with common animation options applied
 3. _legendSelection.prepare(option)    (hide native legend in custom selection mode)
 4. applyConfiguredFontFamilyToOption(option, fontFamily)
 5. _observeGridRight(option)            (race grid.right high-water mark)
@@ -132,8 +132,10 @@ On merged renders, the engine uses ECharts `replaceMerge` for generated
 components whose options were removed. This clears stale titles, controls,
 and component settings while preserving animated series models. ECharts still
 merges raw components with matching explicit IDs according to its own rules.
-Clearing a previously applied top-level `animation` option rebuilds the option
-model so the chart falls back to its defaults.
+If a previously applied top-level animation option disappears from the
+resolved option, the engine rebuilds the option model to restore ECharts
+defaults. Race adapters always resolve both duration fields so that falling back
+to automatic timing can preserve the existing series models.
 
 Step 2's `beginColorRender` / `endColorRender` bracket is the engine half of
 the **consistentColors name lease**: the names an adapter resolves (via

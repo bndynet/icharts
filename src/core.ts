@@ -21,6 +21,7 @@ import type {
   ChartStatus,
 } from './types.js';
 import { applyConfiguredFontFamilyToOption } from './adapters/common/font-family.js';
+import { ANIMATION_OPTION_KEYS } from './adapters/common/animation.js';
 import {
   ensureThemesRegistered,
   resolveThemeName,
@@ -84,7 +85,7 @@ function resolveChartTheme(options: AnyChartOptions) {
 export class IChart implements IChartInstance {
   private ecInstance: echarts.ECharts;
   private _appliedComponents: Record<string, unknown> = {};
-  private _hasAppliedAnimationOption = false;
+  private _appliedAnimationOptions: (typeof ANIMATION_OPTION_KEYS)[number][] = [];
   private _type: string;
   private _pendingType: string | undefined;
   private _data: ChartData;
@@ -736,7 +737,7 @@ export class IChart implements IChartInstance {
     applyConfiguredFontFamilyToOption(option, getConfig().fontFamily);
     this._observeGridRight(option);
     // ECharts keeps omitted top-level fields when merging options.
-    const animationRemoved = this._hasAppliedAnimationOption && option.animation === undefined;
+    const animationRemoved = this._appliedAnimationOptions.some((key) => option[key] === undefined);
     const replaceAll = replacePrevious || legendModeChanged || animationRemoved || (notMerge ?? true);
     const replaceMerge = replaceAll ? [] : MERGEABLE_COMPONENTS.filter((key) =>
       hasRemovedComponentOptions(this._appliedComponents[key], option[key]));
@@ -747,7 +748,7 @@ export class IChart implements IChartInstance {
       this.ecInstance.setOption(outgoing, replaceAll);
     }
     this._appliedComponents = Object.fromEntries(MERGEABLE_COMPONENTS.map((key) => [key, option[key]]));
-    this._hasAppliedAnimationOption = option.animation !== undefined;
+    this._appliedAnimationOptions = ANIMATION_OPTION_KEYS.filter((key) => option[key] !== undefined);
     this._legendSelection.render(this._options);
     this._rebindAsyncTooltipDismiss(option);
     this._rebindEvents();

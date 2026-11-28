@@ -225,7 +225,7 @@ not perform sampling or downsampling automatically.
 
   // Variant-specific sub-namespace — only consulted when `variant === 'race'`.
   race?: {
-    frameDuration?: number;   // override the auto-measured tick interval; clamped to [80, 3000] ms
+    frameDuration?: number;   // race update duration in ms
     showValueLabel?: boolean; // animated end-of-line label, default: true
   };
 
@@ -263,7 +263,7 @@ createChart(el, 'line', waveform, {
   // Variant-specific sub-namespace — only consulted when `variant === 'race'`.
   race?: {
     topN?: number;            // visible bars; maps to yAxis.max = topN - 1
-    frameDuration?: number;   // override the auto-measured tick interval; clamped to [80, 3000] ms
+    frameDuration?: number;   // race update duration in ms
     showValueLabel?: boolean; // animated value label at bar end, default: true
   };
 }
@@ -321,7 +321,7 @@ Rules for the data you feed each frame:
 - Do **not** pre-sort. `realtimeSort: true` is on by default; just supply raw values for each racer in their registered order.
 - For racers that are absent in a given frame, use `0` (or `null`) rather than removing them from `categories`.
 - Use only `series[0]` — bar race shows a single ranked metric. Additional series are ignored.
-- The library measures the interval between `setData()` calls and uses it as the animation duration. Pass `race.frameDuration` to override the measured cadence.
+- See [race animation timing](#race-animation-timing) to set the transition duration or follow the `setData()` cadence automatically.
 - **Right-side label headroom is automatic.** The plot area's `grid.right` is sized to the widest value string in the current frame (canvas-measured) and grows monotonically across frames so digit flips don't jitter the layout. Set `grid.right` explicitly to opt out, or `race.showValueLabel: false` to skip the reserve entirely.
 
 Race-specific options live under `race`:
@@ -331,7 +331,7 @@ Race-specific options live under `race`:
   variant: 'race',
   race: {
     topN?: number;            // visible bars (omit to show all); maps to yAxis.max = topN - 1
-    frameDuration?: number;   // override the auto-measured tick interval; clamped to [80, 3000] ms
+    frameDuration?: number;   // race update duration in ms
     showValueLabel?: boolean; // animated value label at bar end (default: true)
   },
 }
@@ -376,7 +376,7 @@ Rules for the data you feed each frame:
 
 - `series[i].name` is the racer identity — keep names **stable across frames**. ECharts diffs series by name to animate transitions; renaming a series will reset its trail.
 - Pass the **full trail** to `setData()`. If the source sends new observations as batches, use [`appendData()`](#appending-xy-data).
-- The library uses the measured gap between calls as the per-frame animation duration. Pass `race.frameDuration` to override the measured cadence.
+- See [race animation timing](#race-animation-timing) to set the transition duration or follow the data update cadence automatically.
 - **Right-side end-label headroom is automatic.** The plot area's `grid.right` is sized to the widest `<seriesName> <value>` string in the current frame and grows monotonically as labels widen, so digit flips don't jitter the lines. Set `grid.right` explicitly to opt out, or `race.showValueLabel: false` to skip the reserve entirely.
 - A reasonable racer count is 3–8 lines. More lines work but end-labels start overlapping.
 
@@ -386,11 +386,31 @@ Race-specific options live under `race`:
 {
   variant: 'race',
   race: {
-    frameDuration?: number;   // override the auto-measured tick interval; clamped to [80, 3000] ms
+    frameDuration?: number;   // race update duration in ms
     showValueLabel?: boolean; // animated end-of-line label (default: true)
   },
 }
 ```
+
+#### Race animation timing
+
+For both line and bar races, the update duration uses the first available
+value in this order:
+
+1. `echarts.animationDurationUpdate`
+2. `race.frameDuration`
+3. `animationDurationUpdate`
+4. The measured gap between two consecutive data updates (`setData()` or
+   `appendData()`), clamped to 80–3000 ms.
+5. `500 ms` when there is no measured interval.
+
+The measured gap is based on when the data calls arrive. For automatic timing,
+leave all explicit update durations unset. A finite, non-negative explicit
+duration can fall outside the automatic range, including `0` for an immediate
+update. `animationDuration` controls entry animations independently and defaults
+to `0` in race mode. Automatic bar-race rank movement keeps its separate 300 ms
+default. An explicit update duration also sets the rank timing, with
+`echarts.yAxis.animationDurationUpdate` available as an axis-level override.
 
 #### Smooth streaming feel (axis pinning)
 
