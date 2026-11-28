@@ -129,7 +129,7 @@ function formatRaceLineLabel(
  * latest value via `series.endLabel` + `valueAnimation`.
  *
  * The animation between frames is driven by the consumer calling
- * `chart.update(nextFrame)` on their own interval; we emit `notMerge: false`
+ * `chart.setData(nextFrame)` on their own interval; we emit `notMerge: false`
  * so ECharts merges the new option into the previous one and animates the
  * value/position transitions.
  */
@@ -139,7 +139,7 @@ function resolveLineRaceOptions(
   ctx?: RenderContext,
 ): ChartSetupResult {
   const race = options.race ?? {};
-  // Auto-measured by default: matches the consumer's `chart.update()`
+  // Auto-measured by default: matches the consumer's data
   // cadence. Explicit `race.frameDuration` still wins.
   const frameDuration = resolveRaceFrameDuration(race.frameDuration, ctx);
   const showValueLabel = race.showValueLabel ?? true;
@@ -194,6 +194,11 @@ function resolveLineRaceOptions(
   const colors = resolveColors(seriesNames, options);
   const series = buildLineSeries(data, options, xAxisType, false);
   for (const s of series) {
+    // Keep points matched by their X coordinate when a rolling window drops
+    // old observations and shifts the array indices of the remaining points.
+    if (s.type === 'line') {
+      s.encode = xAxisType === 'category' ? null : { itemId: 0 };
+    }
     s.showSymbol = false;
     if (showValueLabel) {
       s.endLabel = {

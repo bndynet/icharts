@@ -101,7 +101,7 @@ export interface ChartOptions {
    * `onMouseOver` / `onMouseOut`). Each receives a normalized
    * {@link ChartEventHandlers} `ChartEventContext` — the same item/edge shape
    * the tooltip hooks get — instead of raw ECharts `params`. The engine binds
-   * them on the live instance and keeps them in sync across `update()`.
+   * them on the live instance and keeps them in sync across renders.
    */
   events?: ChartEventHandlers;
 

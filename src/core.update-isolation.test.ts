@@ -29,7 +29,7 @@ describe('isolating chart update failures', () => {
       const ec = first.getEChartsInstance();
       const setOption = vi.spyOn(ec, 'setOption');
       const setTheme = vi.spyOn(ec, 'setTheme');
-      expect(() => first.update(badFrame, { title: 'Rejected', theme: 'dark' })).toThrow(/Invalid data/);
+      expect(() => first.setData(badFrame, { options: { title: 'Rejected', theme: 'dark' } })).toThrow(/Invalid data/);
       expect(setOption).not.toHaveBeenCalled();
       expect(setTheme).not.toHaveBeenCalled();
       expect(first.getTheme().name).toBe('light');
@@ -53,11 +53,11 @@ describe('isolating chart update failures', () => {
     const chart = new IChart(container(), 'line', frame);
     try {
       chart.setType('pie');
-      expect(() => chart.update(frame)).toThrow(/Invalid data for chart type "pie"/);
+      expect(() => chart.setData(frame)).toThrow(/Invalid data for chart type "pie"/);
       chart.resize();
       expect(chart.getEChartsInstance().getOption()).toMatchObject({ series: [{ type: 'line' }] });
 
-      chart.update([{ name: 'Sales', value: 13 }]);
+      chart.setData([{ name: 'Sales', value: 13 }]);
       expect(chart.getEChartsInstance().getOption()).toMatchObject({ series: [{ type: 'pie' }] });
     } finally {
       chart.dispose();
@@ -75,13 +75,13 @@ describe('isolating chart update failures', () => {
         throw renderError;
       });
       const next = { ...frame, series: [{ name: 'Sales', data: [1, 2] }] };
-      expect(() => chart.update(next, { title: 'Rejected', theme: 'dark' })).toThrow(renderError);
+      expect(() => chart.setData(next, { options: { title: 'Rejected', theme: 'dark' } })).toThrow(renderError);
       expect(chart.getTheme().name).toBe('light');
       expect(ec.getOption()).toMatchObject({
         title: [expect.objectContaining({ text: 'Previous' })],
         series: [expect.objectContaining({ data: [4, 9] })],
       });
-      chart.update(next);
+      chart.setData(next);
       expect(ec.getOption()).toMatchObject({
         title: [expect.objectContaining({ text: 'Previous' })],
         series: [expect.objectContaining({ data: [1, 2] })],

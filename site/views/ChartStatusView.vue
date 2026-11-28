@@ -36,7 +36,7 @@
 });
 
 chart.setStatus({ type: 'loading', message: 'Refreshing report…' });
-// On success: chart.update(nextData); chart.setStatus({ type: 'ready' });
+// On success: chart.setData(nextData); chart.setStatus({ type: 'ready' });
 // No rows: chart.setStatus({ type: 'empty', message: 'No matching results' });
 // Failure: chart.setStatus({ type: 'error', message: 'Could not load report' });</pre>
         </template>
@@ -83,7 +83,7 @@ chart.setStatus({ type: 'loading', message: 'Refreshing report…' });
 });
 
 chart.setStatus({ type: 'loading', message: 'Refreshing report…' });
-// On success: chart.update(nextData); chart.setStatus({ type: 'ready' });
+// On success: chart.setData(nextData); chart.setStatus({ type: 'ready' });
 // No rows: chart.setStatus({ type: 'empty', message: 'No matching results' });
 // Failure: chart.setStatus({ type: 'error', message: 'Could not load report' });</pre>
         </template>
@@ -187,7 +187,7 @@ function setImperativeStatus(status: DemoStatus) {
   const chart = imperativeChart.value;
   if (!chart) return;
   if (status === 'ready' && !imperativeHasData) {
-    chart.update(data);
+    chart.setData(data);
     imperativeHasData = true;
   }
   chart.setStatus(status === 'ready' ? { type: 'ready' } : {
@@ -205,7 +205,7 @@ function setDefaultStatus(status: DemoStatus) {
   const chart = defaultChart.value;
   if (!chart) return;
   if (status === 'ready' && !defaultHasData) {
-    chart.update(data);
+    chart.setData(data);
     defaultHasData = true;
   }
   chart.setStatus(status === 'ready' ? { type: 'ready' } : {
@@ -311,12 +311,12 @@ onMounted(() => {
   }
   startupTimer = setTimeout(() => {
     if (defaultChart.value) {
-      defaultChart.value.update(data);
+      defaultChart.value.setData(data);
       defaultChart.value.setStatus({ type: 'ready' });
       defaultHasData = true;
     }
     if (imperativeChart.value) {
-      imperativeChart.value.update(data);
+      imperativeChart.value.setData(data);
       imperativeChart.value.setStatus({ type: 'ready' });
       imperativeHasData = true;
     }

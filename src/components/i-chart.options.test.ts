@@ -49,8 +49,8 @@ describe('<i-chart> options replacement', () => {
     expect(getOptions().dataZoom ?? []).toHaveLength(0);
     expect(chart.getTheme().name).toBe('light');
 
-    chart.update(undefined, { title: 'Imperative' });
-    chart.update(undefined, { animation: false });
+    chart.updateOptions({ title: 'Imperative' });
+    chart.updateOptions({ animation: false });
     expect(getOptions().title).toMatchObject([{ text: 'Imperative' }]);
   });
 
@@ -69,6 +69,30 @@ describe('<i-chart> options replacement', () => {
     await element.updateComplete;
 
     expect(element.getChartInstance()?.getEChartsInstance().getOption().title ?? []).toHaveLength(0);
+  });
+
+  it('keeps appended data through an options assignment until data is assigned again', async () => {
+    const element = document.createElement('i-chart');
+    element.data = data;
+    document.body.append(element);
+    await element.updateComplete;
+    const chart = element.getChartInstance()!;
+
+    chart.appendData({ categories: ['Feb'], series: [{ name: 'Sales', data: [15] }] });
+    element.options = { title: 'Sales' };
+    await element.updateComplete;
+    expect(chart.getEChartsInstance().getOption()).toMatchObject({
+      title: [{ text: 'Sales' }],
+      xAxis: [{ data: ['Jan', 'Feb'] }],
+      series: [{ data: [10, 15] }],
+    });
+
+    element.data = { categories: ['Mar'], series: [{ name: 'Sales', data: [12] }] };
+    await element.updateComplete;
+    expect(chart.getEChartsInstance().getOption()).toMatchObject({
+      xAxis: [{ data: ['Mar'] }],
+      series: [{ data: [12] }],
+    });
   });
 
   it('keeps the separate status property in charge when options.status is removed', async () => {

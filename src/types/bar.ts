@@ -12,7 +12,7 @@ export type BarData = XYData;
  * `colorByCategory`) live flat on {@link BarChartOptions}.
  *
  * The library renders a single frame per call; the consumer drives the
- * animation by calling `chart.update(nextFrame)` on their own interval.
+ * animation by calling `chart.setData(nextFrame)` on their own interval.
  * Each frame is a regular {@link BarData} whose `categories` (racer names)
  * must stay stable across frames — only `series[0].data` (values) changes.
  */
@@ -26,7 +26,7 @@ export interface BarRaceOptions {
    * Transition duration (ms) between consecutive frames.
    *
    * Leave unset — the library auto-measures the interval between your
-   * `chart.update(frame)` calls and uses that as the animation duration
+   * `chart.setData(frame)` calls and uses that as the animation duration
    * (clamped to [80, 3000] ms). Pass an explicit value only to override
    * the measured cadence (e.g. to deliberately slow down a fast stream
    * for readability).

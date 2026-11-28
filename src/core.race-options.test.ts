@@ -41,7 +41,7 @@ describe('race option updates', () => {
       const firstSeries = getSeries();
       const setOption = vi.spyOn(ec, 'setOption');
 
-      chart.update(undefined, { title: undefined, dataZoom: false, toolbox: undefined });
+      chart.updateOptions({ title: undefined, dataZoom: false, toolbox: undefined });
       expect(ec.getOption()).toMatchObject({ title: [], dataZoom: [], toolbox: [] });
       expect(setOption.mock.lastCall?.[1]).toEqual({
         notMerge: false,
@@ -49,7 +49,7 @@ describe('race option updates', () => {
       });
       expect(getSeries()).toBe(firstSeries);
 
-      chart.update({ ...data, series: [{ name: 'Count', data: [3, 1, 8] }] });
+      chart.setData({ ...data, series: [{ name: 'Count', data: [3, 1, 8] }] });
       expect(setOption.mock.lastCall?.[1]).toBe(false);
       expect(ec.getOption().animationDurationUpdate).toBe(420);
       expect(getSeries()).toBe(firstSeries);
@@ -72,7 +72,7 @@ describe('race option updates', () => {
         series: [expect.objectContaining({ endLabel: expect.objectContaining({ show: true }) })],
       });
 
-      chart.update(undefined, {
+      chart.updateOptions({
         xAxis: { type: 'value' },
         tooltip: undefined,
         race: { showValueLabel: false },

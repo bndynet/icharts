@@ -162,15 +162,31 @@ export type ChartOptionsFor<T> = T extends keyof ChartTypeRegistry
 // Chart instance interface (returned by createChart)
 // ---------------------------------------------------------------------------
 
+/** Apply chart options in the same render as a data change. */
+export interface ChartDataUpdateOptions<T extends string = string> {
+  options?: ChartOptionsFor<T>;
+}
+
+export interface ChartAppendOptions<T extends string = string> extends ChartDataUpdateOptions<T> {
+  /** Keep at most this many X coordinates after this append. A positive safe integer. */
+  maxPoints?: number;
+}
+
 /**
  * Chart instance contract. The optional `T` type parameter (the chart `type`
- * string) narrows `update`'s `data` / `options` to the matching registered
+ * string) narrows the data and options to the matching registered
  * shapes. Defaults to `string`, which resolves the broad
- * {@link ChartData} / {@link AnyChartOptions} unions — so existing untyped
- * usage is unaffected.
+ * {@link ChartData} / {@link AnyChartOptions} unions.
  */
 export interface IChartInstance<T extends string = string> {
-  update(data?: ChartDataFor<T>, options?: ChartOptionsFor<T>): void;
+  /** Replace the chart's data with a complete frame. */
+  setData(data: ChartDataFor<T>, config?: ChartDataUpdateOptions<T>): void;
+  /** Append observations to existing XY series by name. */
+  appendData(data: Extract<ChartDataFor<T>, XYData>, config?: ChartAppendOptions<T>): void;
+  /** Merge a new reading into the current data using the chart's adapter. */
+  patchData(data: ChartDataFor<T>, config?: ChartDataUpdateOptions<T>): void;
+  /** Apply a shallow patch to the chart options. */
+  updateOptions(options: ChartOptionsFor<T>): void;
   /** Show or clear a loading / empty / error layer without replacing chart options. */
   setStatus(status: ChartStatus): void;
   /**

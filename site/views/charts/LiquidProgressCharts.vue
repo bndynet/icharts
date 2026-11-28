@@ -97,10 +97,10 @@ onMounted(() => {
     cpu = Math.round(clamp(8, 98, cpu + (Math.random() - 0.5) * 18));
     memory = Math.round(clamp(8, 98, memory + (Math.random() - 0.5) * 7));
     network = Math.round(clamp(8, 98, network + (Math.random() - 0.5) * 9));
-    storageChart?.update({ value: storage });
-    cpuChart?.update({ value: cpu });
-    memoryChart?.update({ value: memory });
-    networkChart?.update({ value: network });
+    storageChart?.patchData({ value: storage });
+    cpuChart?.patchData({ value: cpu });
+    memoryChart?.patchData({ value: memory });
+    networkChart?.patchData({ value: network });
   }, 800);
 });
 

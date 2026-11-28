@@ -10,14 +10,15 @@ frame, and skips zero-sized layouts (such as `display: none` tabs or collapsed
 panels). Once the container reports a positive width and height, it resizes the
 ECharts instance and re-runs container-aware adapter sizing. Set
 `autoResize: false` to disable observation; you can also toggle it later with
-`chart.update(undefined, { autoResize: false })`. If `ResizeObserver` is not
+`chart.updateOptions({ autoResize: false })`. If `ResizeObserver` is not
 available, the engine listens for window resizes; call `chart.resize()` after
 container-only layout changes in that fallback environment.
 
 Assigning a new `<i-chart>.options` object replaces the previous component
 options, including clearing settings omitted from the new object. The
-imperative `chart.update(data, options)` method applies the supplied options
-as a patch. Pass `undefined` for an individual setting to clear it there.
+imperative `chart.updateOptions(options)` method applies the supplied options
+as a shallow patch. Data methods accept the same patch under `{ options }`.
+Pass `undefined` for an individual setting to clear it.
 
 ```ts
 {
@@ -189,7 +190,7 @@ as a patch. Pass `undefined` for an individual setting to clear it there.
 
   // Typed mouse-interaction handlers. Each receives a normalized
   // ChartEventContext (the same item/edge shape tooltip.customHtml gets)
-  // instead of raw ECharts params. Engine-bound; kept in sync across update().
+  // instead of raw ECharts params. Kept in sync across renders.
   events?: {
     onClick?: (ctx: ChartEventContext) => void;
     onDoubleClick?: (ctx: ChartEventContext) => void;
@@ -240,7 +241,7 @@ configured message, which takes precedence over the library default.
 > always land on a single data item. `data` is `undefined` when the hit wasn't
 > on a series item (legend, title, empty canvas) — use `componentType` and
 > `raw` for those. The engine binds these on the live instance and re-syncs
-> them on every `update()`, so passing new handlers replaces the old ones
+> them on every render. Passing new handlers to `updateOptions()` replaces the old ones
 > without stacking listeners; all are detached on `dispose()`. A throwing
 > handler is swallowed so it can't break ECharts' event dispatch. For events
 > not covered here (`legendselectchanged`, `datazoom`, …) use
@@ -255,7 +256,7 @@ configured message, which takes precedence over the library default.
 > a legend item then changes only its highlight, leaving chart data visible.
 > `mode` defaults to `'multiple'`; `'single'` highlights at most one name.
 > `selected?: string[]` supplies initial highlighted names (default `[]`), and
-> explicitly passing it in `update()` resets highlights. `onChange` receives
+> explicitly passing it to `updateOptions()` resets highlights. `onChange` receives
 > `{ name, active, selected }`. Names are original series, slice, or category
 > names, even when `formatLabel` changes the text. Highlights persist through
 > data updates, theme changes, and resize. Removed names are forgotten. Without

@@ -60,7 +60,7 @@ createChart(el, type, data, options)
         ├──► setStatus(), installSentinel(), _syncAutoResize()
         └──► chartRegistry.add(this)        (only after setup succeeds)
 
-  chart.update(data?, options?)    ── adapter.mergeData? folds data
+  chart.setData / appendData / patchData / updateOptions
         └──► _apply({ observedFrameMs, maxRaceGridRight })
 
   chart.setTheme(name)             ── pins name in options.theme; _applyThemeName
@@ -163,6 +163,7 @@ interface ChartAdapter {
   validate(data: ChartData): boolean;
   resolve(data: ChartData, options: ChartOptions, ctx?: RenderContext): ChartSetupResult;
   mergeData?(prev: ChartData, next: ChartData): ChartData;   // optional
+  appendData?(prev: ChartData, batch: XYData, maxPoints: number | undefined, options: ChartOptions): ChartData;
   clearOnThemeChange?: boolean;                              // optional
 }
 
@@ -179,8 +180,9 @@ interface ChartSetupResult {
 | `resolve(...)` | adapter | every `_apply()` | Build the full ECharts `option` (+ optional `onInit` / `notMerge`). Pure: no `echarts.init`, no side effects. |
 | `onInit(instance)` | adapter | after `setOption`, **every** `_apply()` | Side effects on the live instance (listeners, observers, post-init `setOption` merges). May return a `ChartTeardown`. |
 | `notMerge` | adapter | step 6 of `_apply()` | Default `true` (full replace); set `false` to let ECharts animate across successive frames (bar/line `race`). Removed component options can still trigger selective replacement. |
-| `mergeData(prev, next)` | adapter | `update()` only, when **both** frames pass `validate` | Fold a partial patch into the prior frame (gauge / liquid-progress carry `max`/`label` forward). Omitted ⇒ replace wholesale. |
-| `clearOnThemeChange` | adapter | any effective theme change (`setTheme()`, `update({ theme })`, `switchTheme()`) | When `true`, engine calls `instance.clear()` before repainting (wordcloud's custom-series renderer needs it). |
+| `mergeData(prev, next)` | adapter | `patchData()` when **both** frames pass `validate` | Fold a partial patch into the prior frame. Gauge and liquid-progress carry `max` and `label` forward. |
+| `appendData(prev, batch, maxPoints, options)` | adapter | `chart.appendData()` | Build the next frame without mutating the current data. The engine applies it with the usual update timing, validation, and rollback. |
+| `clearOnThemeChange` | adapter | any effective theme change (`setTheme()`, `updateOptions({ theme })`, `switchTheme()`) | When `true`, engine calls `instance.clear()` before repainting (wordcloud's custom-series renderer needs it). |
 
 **Engine-vs-adapter boundary:**
 
@@ -189,7 +191,7 @@ interface ChartSetupResult {
         │  type-agnostic engine: render loop, dims sampling, font guard,              │
         │  cleanup bookkeeping, registry/sentinel wiring                              │
         │                                                                             │
-        │   update() ─ getAdapter(type).mergeData? ──┐                                │
+        │   patchData / appendData ─ adapter hooks ──┐                                │
         │   setTheme() ─ getAdapter(type).clearOnThemeChange? ──┐                     │
         │   _apply() ─ resolveEChartsOption(type, ...) ─────────┼───┐                 │
         └───────────────────────────────────────────────────────┼───┼─────────────────┘
@@ -307,7 +309,7 @@ theme's closure) and on dispose. No instance state, no polling.
 | Function | Purpose |
 |----------|---------|
 | `registerAdapter(type, adapter)` | Register/replace a type. Warns when shadowing a built-in (see below). |
-| `getAdapter(type)` | The adapter or `undefined` — how the engine consults `mergeData` / `clearOnThemeChange`. |
+| `getAdapter(type)` | The adapter or `undefined`. The engine uses it to look up `mergeData`, `appendData`, and `clearOnThemeChange`. |
 | `hasAdapter(type)` | Cheap pre-flight before `createChart` (avoids a try/catch around the engine throw). |
 | `listAdapters()` | All registered type strings (built-in + custom), in registration order. |
 | `unregisterAdapter(type)` | Remove a type; returns whether one existed. For tests / hot-reload. |
@@ -366,7 +368,7 @@ When a chart type needs the engine to do something special at runtime:
 - [ ] Is it a **side effect on the live instance** (listener, observer,
       timer, post-init merge)? → wire it in `onInit`, return a teardown.
       Nothing changes in `core.ts`.
-- [ ] Is it **data folding across `update()`**? → implement `mergeData(prev,
+- [ ] Is it **data folding across `patchData()`**? → implement `mergeData(prev,
       next)` on the adapter. The engine calls it when both frames pass
       `validate`.
 - [ ] Is it **a pre-repaint clear on theme switch**? → set

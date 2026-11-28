@@ -4,7 +4,7 @@
  * The adapters themselves are covered by `bar.test.ts` / `line.test.ts`
  * (they verify that an explicit `ctx.observedFrameMs` lands on
  * `animationDurationUpdate`). This file covers the wiring on the OTHER
- * side: that `IChart.update()` actually measures the wall-clock gap
+ * side: that `IChart.setData()` actually measures the wall-clock gap
  * between consecutive calls and threads it through `RenderContext` to the
  * adapter — and that initial render / `setTheme()` do NOT report stale
  * intervals.
@@ -164,20 +164,20 @@ describe('IChart engine — RenderContext threading', () => {
     chart.dispose();
   });
 
-  it('first update() has no prior tick — observedFrameMs is undefined', () => {
+  it('first setData() has no prior tick — observedFrameMs is undefined', () => {
     const chart = new IChart(fakeContainer(), 'observed-stub', stubData);
     observations.length = 0; // ignore the constructor call
 
-    chart.update(stubData);
+    chart.setData(stubData);
     expect(observations).toHaveLength(1);
     expect(observations[0]?.observedFrameMs).toBeUndefined();
     chart.dispose();
   });
 
-  it('subsequent update()s report the elapsed gap from the prior update()', () => {
+  it('setData() reports the elapsed gap from the previous data change', () => {
     const nowSpy = vi.spyOn(performance, 'now');
     // Sequence of wall-clock samples the engine will see, in order:
-    //   constructor (no observation), then three update() calls.
+    //   constructor (no observation), then three setData() calls.
     nowSpy.mockReturnValueOnce(1000) // update #1: lastUpdateAt was null → undefined
       .mockReturnValueOnce(1250) // update #2: observed = 1250 - 1000 = 250ms
       .mockReturnValueOnce(1430); // update #3: observed = 1430 - 1250 = 180ms
@@ -185,9 +185,9 @@ describe('IChart engine — RenderContext threading', () => {
     const chart = new IChart(fakeContainer(), 'observed-stub', stubData);
     observations.length = 0;
 
-    chart.update(stubData);
-    chart.update(stubData);
-    chart.update(stubData);
+    chart.setData(stubData);
+    chart.setData(stubData);
+    chart.setData(stubData);
 
     expect(observations).toHaveLength(3);
     expect(observations[0]?.observedFrameMs).toBeUndefined();
@@ -247,13 +247,13 @@ describe('IChart engine — legend selection', () => {
     expect(lastLegend()).toMatchObject({
       selected: { Revenue: true, Cost: true }, selectedMode: false, show: false,
     });
-    chart.update({ ...data, series: [...data.series, { name: 'Profit', data: [5] }] });
+    chart.setData({ ...data, series: [...data.series, { name: 'Profit', data: [5] }] });
     expect(lastLegend().selected).toEqual({ Revenue: true, Cost: true, Profit: true });
     chart.setTheme('dark');
     chart.resize();
     expect(lastLegend().selected).toEqual({ Revenue: true, Cost: true, Profit: true });
     expect(ec.on.mock.calls.some((call) => call[0] === 'legendselectchanged')).toBe(false);
-    chart.update(undefined, { legend: {} } as LineChartOptions);
+    chart.updateOptions({ legend: {} } as LineChartOptions);
     expect(lastLegend().show).toBe(true);
     expect(lastLegend().selected).toBeUndefined();
     expect(ec.setOption.mock.lastCall?.[1]).toBe(true);
@@ -312,7 +312,7 @@ describe('IChart engine — clearOnThemeChange adapter capability', () => {
 });
 
 describe('IChart engine — mergeData adapter capability', () => {
-  it('folds successive update() data through adapter.mergeData when both pass validate', () => {
+  it('applies the adapter merge through patchData() and replaces data through setData()', () => {
     const mergeData = vi.fn(
       (prev: ChartData, next: ChartData) =>
         ({ ...(prev as object), ...(next as object) }) as ChartData,
@@ -332,11 +332,14 @@ describe('IChart engine — mergeData adapter capability', () => {
       'merge-stub',
       { value: 1, max: 10 } as unknown as ChartData,
     );
-    chart.update({ value: 2 } as unknown as ChartData);
+    chart.patchData({ value: 2 } as unknown as ChartData);
 
     expect(mergeData).toHaveBeenCalledTimes(1);
-    // max carried forward from the prior frame by the shallow merge stub.
     expect(seen[seen.length - 1]).toEqual({ value: 2, max: 10 });
+
+    chart.setData({ value: 3 });
+    expect(mergeData).toHaveBeenCalledTimes(1);
+    expect(seen[seen.length - 1]).toEqual({ value: 3 });
     chart.dispose();
   });
 
@@ -355,7 +358,7 @@ describe('IChart engine — mergeData adapter capability', () => {
       'replace-stub',
       { value: 1, max: 10 } as unknown as ChartData,
     );
-    chart.update({ value: 2 } as unknown as ChartData);
+    chart.setData({ value: 2 } as unknown as ChartData);
 
     // No merge: the new frame replaces the old one entirely (max dropped).
     expect(seen[seen.length - 1]).toEqual({ value: 2 });
@@ -425,7 +428,7 @@ describe('IChart engine — events (onClick / onMouseOver)', () => {
     const ec = chart.getEChartsInstance() as unknown as MockEC;
     expect(ec.on.mock.calls.filter((c) => c[0] === 'click')).toHaveLength(1);
 
-    chart.update(stubData);
+    chart.setData(stubData);
     // Previous wrapper detached, new wrapper attached.
     expect(ec.off.mock.calls.filter((c) => c[0] === 'click')).toHaveLength(1);
     expect(ec.on.mock.calls.filter((c) => c[0] === 'click')).toHaveLength(2);
@@ -464,7 +467,7 @@ describe('IChart engine — onInit teardown lifecycle', () => {
     // Constructor render wired teardown #1; nothing cleaned up yet.
     expect(cleanup).not.toHaveBeenCalled();
 
-    chart.update(stubData); // tears down #1, wires #2
+    chart.setData(stubData); // tears down #1, wires #2
     expect(cleanup).toHaveBeenCalledTimes(1);
 
     chart.setTheme('dark'); // tears down #2, wires #3
@@ -478,7 +481,7 @@ describe('IChart engine — onInit teardown lifecycle', () => {
     // 'observed-stub' (top-level beforeEach) has an onInit-less resolve.
     const chart = new IChart(fakeContainer(), 'observed-stub', stubData);
     expect(() => {
-      chart.update(stubData);
+      chart.setData(stubData);
       chart.dispose();
     }).not.toThrow();
   });
@@ -495,7 +498,7 @@ describe('IChart engine — onInit teardown lifecycle', () => {
     });
 
     const chart = new IChart(fakeContainer(), 'throwing-teardown-stub', stubData);
-    expect(() => chart.update(stubData)).not.toThrow();
+    expect(() => chart.setData(stubData)).not.toThrow();
     expect(() => chart.dispose()).not.toThrow();
   });
 });
@@ -583,11 +586,11 @@ describe('IChart engine — inShadowDom detection and threading', () => {
     chart.dispose();
   });
 
-  it('threads inShadowDom through update() and setTheme(), not just construction', () => {
+  it('threads inShadowDom through setData() and setTheme(), not just construction', () => {
     const chart = new IChart(shadowRootContainer(), 'observed-stub', stubData);
     observations.length = 0;
 
-    chart.update(stubData);
+    chart.setData(stubData);
     chart.setTheme('dark');
 
     expect(observations).toHaveLength(2);
@@ -626,19 +629,19 @@ describe('IChart engine — race label headroom high-water mark', () => {
     expect(seenMax[0]).toBeUndefined();
 
     nextGridRight = 120;
-    chart.update(stubData);
+    chart.setData(stubData);
     // After the constructor painted with right=50, the second render sees 50.
     expect(seenMax[1]).toBe(50);
 
     nextGridRight = 90; // narrower this frame — should NOT push the mark down
-    chart.update(stubData);
+    chart.setData(stubData);
     expect(seenMax[2]).toBe(120);
 
     nextGridRight = 200; // wider — pushes the mark up
-    chart.update(stubData);
+    chart.setData(stubData);
     expect(seenMax[3]).toBe(120);
 
-    chart.update(stubData);
+    chart.setData(stubData);
     expect(seenMax[4]).toBe(200);
 
     chart.dispose();
@@ -650,7 +653,7 @@ describe('IChart engine — race label headroom high-water mark', () => {
       resolve: () => ({ option: { series: [] } }),
     });
     const chart = new IChart(fakeContainer(), 'no-grid-stub', stubData);
-    expect(() => chart.update(stubData)).not.toThrow();
+    expect(() => chart.setData(stubData)).not.toThrow();
     chart.dispose();
   });
 });
@@ -712,11 +715,11 @@ describe('IChart engine — async tooltip dismiss wiring', () => {
     expect(ec.off).not.toHaveBeenCalled();
 
     // Simulate a new adapter resolve emitting a fresh formatter closure
-    // (which is what each update() / setTheme() / resize() does in
+    // (which is what each setData() / setTheme() / resize() does in
     // production).
     const second = vi.fn();
     currentFormatter = Object.assign(() => 'sync', { dismiss: second });
-    chart.update(stubData);
+    chart.setData(stubData);
 
     expect(ec.off).toHaveBeenCalledTimes(1);
     expect(ec.off.mock.calls[0][0]).toBe('hideTip');
@@ -778,7 +781,7 @@ describe('IChart engine — async tooltip dismiss wiring', () => {
     expect(ec.on).toHaveBeenCalledTimes(1);
 
     withDismiss = false;
-    chart.update(stubData);
+    chart.setData(stubData);
 
     expect(ec.off).toHaveBeenCalledTimes(1);
     expect(ec.off.mock.calls[0][0]).toBe('hideTip');
@@ -1026,53 +1029,53 @@ describe('IChart engine — highlight / unhighlight', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Theme changes through update() must reach the live ECharts instance.
+// Theme changes through the data and options methods must reach the live ECharts instance.
 //
 // `theme` is instance state (init / setTheme), not just an adapter option.
-// Before the fix, `chart.update(data, { theme })` repainted the series with
+// Before the fix, `chart.setData(data, { options: { theme } })` repainted the series with
 // the new palette while the axis / title / tooltip chrome kept the old theme.
 // ---------------------------------------------------------------------------
 
-describe('IChart engine — theme changes via update()', () => {
+describe('IChart engine — theme changes via data and options methods', () => {
   const ecOf = (chart: IChart): { setTheme: ReturnType<typeof vi.fn>; clear: ReturnType<typeof vi.fn> } =>
     chart.getEChartsInstance() as unknown as {
       setTheme: ReturnType<typeof vi.fn>;
       clear: ReturnType<typeof vi.fn>;
     };
 
-  it('applies `theme` from update() to the live ECharts instance', () => {
+  it('applies `theme` from setData() to the live ECharts instance', () => {
     const chart = new IChart(fakeContainer(), 'observed-stub', stubData);
     const ec = ecOf(chart);
     expect(ec.setTheme).not.toHaveBeenCalled();
 
-    chart.update(stubData, { theme: 'dark' } as ChartOptions);
+    chart.setData(stubData, { options: { theme: 'dark' } as ChartOptions });
 
     expect(ec.setTheme).toHaveBeenCalledTimes(1);
     expect(ec.setTheme).toHaveBeenCalledWith('dark');
     chart.dispose();
   });
 
-  it('is a no-op when update() repeats the theme the instance already uses', () => {
+  it('is a no-op when setData() repeats the theme the instance already uses', () => {
     const chart = new IChart(fakeContainer(), 'observed-stub', stubData, {
       theme: 'dark',
     } as ChartOptions);
     const ec = ecOf(chart);
 
-    chart.update(stubData, { theme: 'dark' } as ChartOptions);
+    chart.setData(stubData, { options: { theme: 'dark' } as ChartOptions });
 
     // init() already installed 'dark'; no redundant setTheme.
     expect(ec.setTheme).not.toHaveBeenCalled();
     chart.dispose();
   });
 
-  it('reverts to the active theme when update() clears `theme`', () => {
+  it('reverts to the active theme when setData() clears `theme`', () => {
     switchTheme('light');
     const chart = new IChart(fakeContainer(), 'observed-stub', stubData, {
       theme: 'dark',
     } as ChartOptions);
     const ec = ecOf(chart);
 
-    chart.update(stubData, { theme: undefined } as ChartOptions);
+    chart.setData(stubData, { options: { theme: undefined } as ChartOptions });
 
     expect(ec.setTheme).toHaveBeenCalledWith('light');
     chart.dispose();
@@ -1087,7 +1090,7 @@ describe('IChart engine — theme changes via update()', () => {
     const chart = new IChart(fakeContainer(), 'clear-update-stub', stubData);
     const ec = ecOf(chart);
 
-    chart.update(undefined, { theme: 'dark' } as ChartOptions);
+    chart.updateOptions({ theme: 'dark' } as ChartOptions);
 
     expect(ec.clear).toHaveBeenCalledTimes(1);
     expect(ec.setTheme).toHaveBeenCalledWith('dark');
@@ -1198,7 +1201,7 @@ describe('IChart engine — per-chart theme precedence', () => {
     chart.dispose();
   });
 
-  it('update(_, { theme: undefined }) unpins and falls back to the active theme', () => {
+  it('updateOptions({ theme: undefined }) unpins and falls back to the active theme', () => {
     switchTheme('light');
     const chart = new IChart(
       fakeContainer(),
@@ -1207,7 +1210,7 @@ describe('IChart engine — per-chart theme precedence', () => {
       { theme: 'dark' } as ChartOptions,
     );
 
-    chart.update(stubData, { theme: undefined } as ChartOptions);
+    chart.setData(stubData, { options: { theme: undefined } as ChartOptions });
     expect(lastTheme()).toBeUndefined();
 
     switchTheme('dark');

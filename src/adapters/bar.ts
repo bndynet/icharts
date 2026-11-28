@@ -142,7 +142,7 @@ export function resolveBarOptions(
  *
  * Additional series are ignored — bar race shows a single ranked metric.
  * The animation between frames is driven by the consumer calling
- * `chart.update(nextFrame)` on their own interval; we emit `notMerge: false`
+ * `chart.setData(nextFrame)` on their own interval; we emit `notMerge: false`
  * so ECharts merges the new option into the previous one and animates the
  * value/position transitions.
  */
@@ -152,7 +152,7 @@ function resolveBarRaceOptions(
   ctx?: RenderContext,
 ): ChartSetupResult {
   const race = options.race ?? {};
-  // Auto-measured by default: matches the consumer's `chart.update()`
+  // Auto-measured by default: matches the consumer's data
   // cadence. Explicit `race.frameDuration` still wins.
   const frameDuration = resolveRaceFrameDuration(race.frameDuration, ctx);
   const showValueLabel = race.showValueLabel ?? true;

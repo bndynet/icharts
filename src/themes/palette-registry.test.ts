@@ -168,7 +168,7 @@ describe('PaletteRegistry — reset interactions with live leases', () => {
   });
 
   it('resetAll then re-rendering all live owners reproduces today\u2019s accumulation across live charts (no premature recycle)', () => {
-    // This mirrors the configure() path: resetColorMap() then chart.update()
+    // This mirrors the configure() path: resetColorMap() then chart.updateOptions({})
     // on every live chart. Because all charts stay alive (refcount > 0), the
     // second chart still continues the palette — identical to pre-refactor.
     const reg = new PaletteRegistry();

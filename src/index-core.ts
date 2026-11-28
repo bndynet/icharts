@@ -83,6 +83,8 @@ export {
   type ChartOptions,
   type AnyChartOptions,
   type IChartInstance,
+  type ChartDataUpdateOptions,
+  type ChartAppendOptions,
   type ChartTypeRegistry,
   type RegisteredChartType,
   type ChartDataFor,

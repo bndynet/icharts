@@ -41,7 +41,8 @@ function zooms(chart: IChartInstance<'line'>) {
 describe('IChart native interactions', () => {
   const renderPaths: [string, (chart: IChartInstance<'line'>) => void][] = [
     ['resize', (chart) => chart.resize()],
-    ['data refresh', (chart) => chart.update({ ...data })],
+    ['data refresh', (chart) => chart.setData({ ...data })],
+    ['data append', (chart) => chart.appendData({ categories: [50], series: [] })],
     ['local theme changes', (chart) => chart.setTheme('dark')],
     ['global theme changes', () => switchTheme('dark')],
   ];
@@ -68,7 +69,7 @@ describe('IChart native interactions', () => {
     const chart = createChart({} as HTMLElement, 'line', data, { xAxis: { type: 'value' }, dataZoom: true });
     try {
       chart.getEChartsInstance().dispatchAction({ type: 'dataZoom', dataZoomIndex: 0, startValue: 10, endValue: 30 });
-      chart.update({
+      chart.setData({
         categories: [...data.categories, 50, 60, 70],
         series: data.series.map((series) => ({ ...series, data: [...series.data, 5, 6, 7] })),
       });
@@ -88,7 +89,7 @@ describe('IChart native interactions', () => {
     });
     try {
       expect(zooms(chart)[0].endValue).toBe(40);
-      chart.update({
+      chart.setData({
         categories: [...data.categories, 50, 60, 70],
         series: data.series.map((series) => ({ ...series, data: [...series.data, 5, 6, 7] })),
       });
@@ -102,7 +103,7 @@ describe('IChart native interactions', () => {
     const chart = createChart({} as HTMLElement, 'line', data, { xAxis: { type: 'value' }, dataZoom: true });
     try {
       chart.getEChartsInstance().dispatchAction({ type: 'dataZoom', dataZoomIndex: 0, startValue: 10, endValue: 30 });
-      chart.update(undefined, { xAxis: { type: 'category' } });
+      chart.updateOptions({ xAxis: { type: 'category' } });
       expect(zooms(chart)[0]).toMatchObject({ start: 0, end: 100 });
     } finally {
       chart.dispose();
@@ -113,9 +114,9 @@ describe('IChart native interactions', () => {
     const chart = createChart({} as HTMLElement, 'line', data, { dataZoom: true });
     try {
       interact(chart);
-      chart.update(undefined, { legend: { selection: {} } });
+      chart.updateOptions({ legend: { selection: {} } });
       expect(legendSelected(chart).Costs).toBe(true);
-      chart.update(undefined, { legend: { selection: undefined } });
+      chart.updateOptions({ legend: { selection: undefined } });
       expect(legendSelected(chart).Costs).not.toBe(false);
     } finally {
       chart.dispose();
@@ -130,7 +131,7 @@ describe('IChart native interactions', () => {
     });
     try {
       interact(chart);
-      chart.update(undefined, {
+      chart.updateOptions({
         dataZoom: { type: 'inside', xAxisIndex: 0, start: 0, end: 50 },
         echarts: { legend: { selected: { Revenue: false } } },
       });
@@ -138,10 +139,10 @@ describe('IChart native interactions', () => {
       expect(legendSelected(chart).Revenue).toBe(false);
       expect(legendSelected(chart).Costs).not.toBe(false);
 
-      chart.update(undefined, { echarts: undefined, dataZoom: false });
+      chart.updateOptions({ echarts: undefined, dataZoom: false });
       expect(zooms(chart) ?? []).toHaveLength(0);
       expect(legendSelected(chart).Revenue).not.toBe(false);
-      chart.update(undefined, { dataZoom: { type: 'inside', xAxisIndex: 0 } });
+      chart.updateOptions({ dataZoom: { type: 'inside', xAxisIndex: 0 } });
       expect(zooms(chart)[0]).toMatchObject({ start: 0, end: 100 });
     } finally {
       chart.dispose();
@@ -153,7 +154,7 @@ describe('IChart native interactions', () => {
     try {
       const getOption = vi.spyOn(chart.getEChartsInstance(), 'getOption');
       interact(chart);
-      chart.update(data);
+      chart.setData(data);
       chart.resize();
       expect(getOption).not.toHaveBeenCalled();
     } finally {

@@ -1,5 +1,5 @@
 import type * as echarts from 'echarts';
-import type { ChartData, ChartOptions } from '../types.js';
+import type { ChartData, ChartOptions, XYData } from '../types.js';
 
 /**
  * Cleanup callback an adapter's `onInit` may return. The engine runs it on
@@ -16,14 +16,13 @@ export type ChartTeardown = () => void;
  * `option`    -- full ECharts option ready for setOption().
  * `onInit`    -- optional hook called after the instance is initialised and
  *                setOption() has been called (e.g. for event listeners). It
- *                fires on every render pass (initial + every update / theme /
- *                resize). May return a {@link ChartTeardown} cleanup; the
+ *                fires on every render pass. May return a {@link ChartTeardown} cleanup; the
  *                engine invokes the previous pass's cleanup before the next
  *                `onInit`, and the final cleanup on `dispose()`.
  * `notMerge`  -- forwarded to ECharts `setOption(option, notMerge)`. Defaults
  *                to `true` (full replace). Adapters that depend on cross-call
  *                state transitions (e.g. bar `race` needs ECharts to animate
- *                value/position changes between successive `chart.update()`
+ *                value/position changes between successive data
  *                calls) set this to `false` so ECharts merges with the
  *                previous option instead of replacing it.
  */
@@ -40,11 +39,11 @@ export interface ChartSetupResult {
  * the chart container itself — so adapters can make better decisions
  * without holding their own state or doing their own DOM lookups:
  *
- *   - `observedFrameMs` — wall-clock gap between the last two `chart.update()`
- *     calls. Race / streaming adapters use this to auto-size
+ *   - `observedFrameMs` — gap between the last two data updates.
+ *     Race / streaming adapters use this to auto-size
  *     `animationDurationUpdate` so callers don't have to mirror their own
  *     `setInterval` value as `race.frameDuration`. `undefined` on the very
- *     first `update()` (no prior call to measure against).
+ *     first data update (no prior call to measure against).
  *   - `maxRaceGridRight` — high-water mark of the largest `grid.right` any
  *     prior frame asked for. Race adapters mix this into their adaptive
  *     label-headroom calculation (see `resolveRaceLabelHeadroom`) so the
@@ -94,17 +93,10 @@ export interface RenderContext {
  * `resolve`  -- builds the ECharts option (and optional onInit hook).
  *               `ctx` is optional; adapters that don't need it ignore the arg.
  *
- * `mergeData` -- optional. When provided, the engine calls it on `update()`
- *               to fold the next data into the previous frame instead of
- *               replacing it wholesale. This lets live-updating charts
- *               (e.g. gauge, liquid-progress) animate value transitions
- *               across successive `chart.update({ value })` calls — the
- *               caller can send a partial patch and the adapter decides how
- *               to carry forward fields it isn't given. The engine only
- *               invokes it when BOTH the previous and next data pass
- *               `validate`, so an adapter's `mergeData` can safely narrow to
- *               its own data shape. When omitted, the engine replaces data
- *               (the default).
+ * `mergeData` -- optional. Folds `patchData()` updates into the prior frame.
+ *               The engine checks both frames with `validate` before calling
+ *               it. Gauge and liquid-progress use it to carry fields omitted
+ *               from the patch, such as `max` and `label`.
  *
  * `clearOnThemeChange` -- optional. When `true`, the engine calls
  *               `instance.clear()` before re-applying on a `setTheme()`
@@ -120,6 +112,8 @@ export interface ChartAdapter {
     ctx?: RenderContext,
   ): ChartSetupResult;
   mergeData?(prev: ChartData, next: ChartData): ChartData;
+  /** Build a new frame from an XY batch without mutating the previous data. */
+  appendData?(prev: ChartData, batch: XYData, maxPoints: number | undefined, options: ChartOptions): ChartData;
   clearOnThemeChange?: boolean;
 }
 
@@ -304,6 +298,7 @@ import type {
 } from '../types.js';
 import { resolveLineOptions, resolveAreaOptions } from './line.js';
 import { resolveBarOptions } from './bar.js';
+import { appendXYData } from './common/xy-append.js';
 import { resolveMapOptions } from './map.js';
 import { resolvePieOptions } from './pie.js';
 import { resolveGaugeOptions } from './gauge.js';
@@ -324,12 +319,14 @@ import { resolveWordCloudOptions } from './word-cloud.js';
 
 registerAdapter(ChartType.Line, {
   validate: isXYData,
+  appendData: appendXYData,
   resolve: (data, options, ctx) =>
     resolveLineOptions(data as LineData, options as LineChartOptions, ctx),
 });
 
 registerAdapter(ChartType.Area, {
   validate: isXYData,
+  appendData: appendXYData,
   resolve: (data, options, ctx) => ({
     option: resolveAreaOptions(data as AreaData, options as AreaChartOptions, ctx),
   }),
@@ -337,6 +334,12 @@ registerAdapter(ChartType.Area, {
 
 registerAdapter(ChartType.Bar, {
   validate: isXYData,
+  appendData: (prev, batch, maxPoints, options) => {
+    if ((options as BarChartOptions).variant === 'race') {
+      throw new TypeError('Bar race accepts ranked snapshots through setData().');
+    }
+    return appendXYData(prev, batch, maxPoints);
+  },
   resolve: (data, options, ctx) =>
     resolveBarOptions(data as BarData, options as BarChartOptions, ctx),
 });
@@ -357,13 +360,13 @@ registerAdapter(ChartType.Pie, {
 registerAdapter(ChartType.Gauge, {
   validate: isGaugeData,
   // Carry max / label forward when the consumer sends a partial `{ value }`
-  // patch on each `chart.update()` tick (see mergeGaugeData).
+  // patch on each `chart.patchData()` tick (see mergeGaugeData).
   mergeData: (prev, next) => mergeGaugeData(prev as GaugeData, next as GaugeData),
   resolve: (data, options, ctx) => ({
     option: resolveGaugeOptions(data as GaugeData, options as GaugeChartOptions, ctx),
     // Merge successive frames so ECharts can animate pointer / progress /
     // detail.valueAnimation when consumers drive live metrics via
-    // `chart.update({ value })` on an interval.
+    // `chart.patchData({ value })` on an interval.
     notMerge: false,
   }),
 });

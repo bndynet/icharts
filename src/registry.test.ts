@@ -12,7 +12,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import type { IChartInstance, ChartData, AnyChartOptions } from './types.js';
+import type { IChartInstance } from './types.js';
 import { chartRegistry, pruneDetachedCharts } from './registry.js';
 
 // Minimal IChartInstance fake — we only need the methods `pruneDetachedCharts`
@@ -36,7 +36,10 @@ function makeFakeChart(opts: {
   };
 
   const instance: IChartInstance = {
-    update: (_d?: ChartData, _o?: AnyChartOptions) => {},
+    setData: () => {},
+    appendData: () => {},
+    patchData: () => {},
+    updateOptions: () => {},
     setStatus: () => {},
     setTheme: (_t: string) => {},
     getTheme: () => ({ name: 'light' }),
@@ -87,7 +90,10 @@ describe('pruneDetachedCharts', () => {
   it('leaves charts alone when getDom() returns undefined (SSR / test envs)', () => {
     // Simulate an environment without a real DOM container.
     const headless: IChartInstance = {
-      update: () => {},
+      setData: () => {},
+      appendData: () => {},
+      patchData: () => {},
+      updateOptions: () => {},
       setStatus: () => {},
       setTheme: () => {},
       getTheme: () => ({ name: 'light' }),

@@ -7,7 +7,7 @@
   </SectionDivider>
 
   <el-alert
-    description="Drop <i-chart> directly into HTML and bind .data / .options via JS property assignment."
+    description="Set .data and .options on <i-chart>. After the component renders, use getChartInstance() to append or patch data."
     type="info"
     show-icon
     :closable="false"
@@ -78,15 +78,86 @@ refreshChart();
       </template>
     </DemoCard>
 
-    <DemoCard title="Gauge" tag='&lt;i-chart type="gauge"&gt;'>
+    <DemoCard title="Gauge">
+      <template #tag>
+        <el-button size="small" type="primary" @click="onWcPatch">Update Reading</el-button>
+      </template>
       <i-chart ref="wcGaugeEl" type="gauge"></i-chart>
       <template #code>
-        <pre v-pre class="code-block">&lt;i-chart id="myChart" type="gauge"&gt;&lt;/i-chart&gt;
+        <pre v-pre class="code-block">&lt;i-chart id="score" type="gauge" style="height: 320px"&gt;&lt;/i-chart&gt;
+&lt;button id="updateReading" type="button"&gt;Update Reading&lt;/button&gt;
 
-&lt;script&gt;
-const chart = document.getElementById('myChart');
-chart.data = { value: 72, max: 100, label: 'Score' };
-chart.options = { title: 'Performance Score', variant: 'percentage' };
+&lt;script type="module"&gt;
+import '@bndynet/icharts';
+
+const element = document.getElementById('score');
+element.data = { value: 72, max: 100, label: 'Score' };
+element.options = { title: 'Performance Score', variant: 'percentage' };
+
+await element.updateComplete;
+const chart = element.getChartInstance();
+const readings = [82, 91, 63, 75];
+let sample = 0;
+
+document.getElementById('updateReading').addEventListener('click', () =&gt; {
+  const value = readings[sample % readings.length];
+  sample += 1;
+  // Preserve the existing max and label while updating the value and title.
+  chart.patchData({ value }, {
+    options: { title: `Performance Score · Sample ${sample}` },
+  });
+});
+&lt;/script&gt;</pre>
+      </template>
+    </DemoCard>
+
+    <DemoCard title="Append Time-Series Data" :card-style="{ gridColumn: '1 / -1' }">
+      <template #tag>
+        <el-button size="small" type="primary" @click="onWcAppend">Append Sample</el-button>
+      </template>
+      <i-chart ref="wcTelemetryEl" type="line"></i-chart>
+      <template #code>
+        <pre v-pre class="code-block">&lt;i-chart id="telemetry" type="line" style="height: 320px"&gt;&lt;/i-chart&gt;
+&lt;button id="appendSample" type="button"&gt;Append Sample&lt;/button&gt;
+
+&lt;script type="module"&gt;
+import '@bndynet/icharts';
+
+const element = document.getElementById('telemetry');
+const windowMs = 60_000;
+const stepMs = 5_000;
+const maxPoints = 24;
+let now = Date.now();
+
+const readCpu = () =&gt; Math.round(35 + Math.random() * 45);
+const timeAxis = (end) =&gt; ({
+  type: 'time', dateFormat: 'mm:ss', min: end - windowMs, max: end,
+});
+
+const categories = Array.from({ length: maxPoints }, (_, index) =&gt;
+  now - (maxPoints - 1 - index) * stepMs,
+);
+element.data = { categories, series: [{ name: 'CPU %', data: categories.map(readCpu) }] };
+element.options = {
+  title: 'CPU Usage · Last 60 Seconds',
+  variant: 'race',
+  xAxis: timeAxis(now),
+  yAxis: { min: 0, max: 100 },
+};
+
+await element.updateComplete;
+const chart = element.getChartInstance();
+
+document.getElementById('appendSample').addEventListener('click', () =&gt; {
+  now += stepMs;
+  chart.appendData({
+    categories: [now],
+    series: [{ name: 'CPU %', data: [readCpu()] }],
+  }, {
+    maxPoints,
+    options: { xAxis: timeAxis(now) },
+  });
+});
 &lt;/script&gt;</pre>
       </template>
     </DemoCard>
@@ -96,16 +167,24 @@ chart.options = { title: 'Performance Score', variant: 'percentage' };
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import type { IChartElement } from '@bndynet/icharts';
 import SectionDivider from '../components/SectionDivider.vue';
 import DemoGrid from '../components/DemoGrid.vue';
 import DemoCard from '../components/DemoCard.vue';
 import { xyData, pieData } from './charts/sharedData';
 
-// Web component refs (typed as any since i-chart is a custom element)
-const wcLineEl = ref();
-const wcPieEl = ref();
-const wcLiveEl = ref();
-const wcGaugeEl = ref();
+const wcLineEl = ref<IChartElement>();
+const wcPieEl = ref<IChartElement>();
+const wcLiveEl = ref<IChartElement>();
+const wcGaugeEl = ref<IChartElement>();
+const wcTelemetryEl = ref<IChartElement>();
+
+const SCORE_READINGS = [82, 91, 63, 75];
+const TELEMETRY_WINDOW_MS = 60_000;
+const TELEMETRY_STEP_MS = 5_000;
+const TELEMETRY_MAX_POINTS = 24;
+let scoreSample = 0;
+let lastSampleAt = 0;
 
 function randomBarData() {
   return Array.from({ length: 4 }, () => Math.round(Math.random() * 500 + 100));
@@ -121,6 +200,45 @@ function onWcRefresh() {
       ],
     };
   }
+}
+
+function readCpu(): number {
+  return Math.round(35 + Math.random() * 45);
+}
+
+function telemetryTimeAxis(end: number) {
+  return { type: 'time' as const, dateFormat: 'mm:ss', min: end - TELEMETRY_WINDOW_MS, max: end };
+}
+
+async function onWcAppend() {
+  const element = wcTelemetryEl.value;
+  if (!element) return;
+  await element.updateComplete;
+  const chart = element.getChartInstance();
+  if (!chart) return;
+
+  lastSampleAt += TELEMETRY_STEP_MS;
+  chart.appendData({
+    categories: [lastSampleAt],
+    series: [{ name: 'CPU %', data: [readCpu()] }],
+  }, {
+    maxPoints: TELEMETRY_MAX_POINTS,
+    options: { xAxis: telemetryTimeAxis(lastSampleAt) },
+  });
+}
+
+async function onWcPatch() {
+  const element = wcGaugeEl.value;
+  if (!element) return;
+  await element.updateComplete;
+  const chart = element.getChartInstance();
+  if (!chart) return;
+
+  const value = SCORE_READINGS[scoreSample % SCORE_READINGS.length];
+  scoreSample += 1;
+  chart.patchData({ value }, {
+    options: { title: `Performance Score · Sample ${scoreSample}` },
+  });
 }
 
 onMounted(() => {
@@ -149,6 +267,22 @@ onMounted(() => {
   if (wcGaugeEl.value) {
     wcGaugeEl.value.data = { value: 72, max: 100, label: 'Score' };
     wcGaugeEl.value.options = { title: 'Performance Score', variant: 'percentage' };
+  }
+  if (wcTelemetryEl.value) {
+    lastSampleAt = Date.now();
+    const categories = Array.from({ length: TELEMETRY_MAX_POINTS }, (_, index) =>
+      lastSampleAt - (TELEMETRY_MAX_POINTS - 1 - index) * TELEMETRY_STEP_MS,
+    );
+    wcTelemetryEl.value.data = {
+      categories,
+      series: [{ name: 'CPU %', data: categories.map(readCpu) }],
+    };
+    wcTelemetryEl.value.options = {
+      title: 'CPU Usage · Last 60 Seconds',
+      variant: 'race',
+      xAxis: telemetryTimeAxis(lastSampleAt),
+      yAxis: { min: 0, max: 100 },
+    };
   }
 });
 </script>

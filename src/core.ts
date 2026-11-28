@@ -1,5 +1,12 @@
 import * as echarts from 'echarts';
-import type { ChartData, AnyChartOptions, IChartInstance } from './types.js';
+import type {
+  AnyChartOptions,
+  ChartAppendOptions,
+  ChartData,
+  ChartDataUpdateOptions,
+  IChartInstance,
+  XYData,
+} from './types.js';
 import {
   resolveEChartsOption,
   getAdapter,
@@ -87,7 +94,7 @@ export class IChart implements IChartInstance {
   private _activeTheme: string;
   /**
    * Theme this chart pins for itself (`options.theme` at construction,
-   * `update(_, { theme })`, or `setTheme()`). `undefined` means the chart
+   * `updateOptions({ theme })`, or `setTheme()`). `undefined` means the chart
    * follows global theme switches.
    *
    * This is what gives `options.theme` precedence over `switchTheme()` /
@@ -104,14 +111,14 @@ export class IChart implements IChartInstance {
   private _pendingAutoResizeSize: { width: number; height: number } | null = null;
   private _lastAutoResizeSize: { width: number; height: number } | null = null;
   /**
-   * Wall-clock time (ms since page-load) of the previous `update()` call.
+   * Wall-clock time (ms since page-load) of the previous data update.
    * Used to compute `RenderContext.observedFrameMs` so race / streaming
    * adapters can auto-size their animation duration to the consumer's
    * actual tick cadence — no need for the caller to mirror their
    * `setInterval` value as `race.frameDuration`.
    *
-   * `null` until the first `update()`. Reset never; the timer reflects the
-   * actual rendering pipeline regardless of theme switches or option merges.
+   * `null` until the first data update. Theme switches and options-only
+   * updates do not affect the measured cadence.
    */
   private _lastUpdateAt: number | null = null;
   /**
@@ -139,7 +146,7 @@ export class IChart implements IChartInstance {
    *     given mounted instance — moving the host element between
    *     shadow / light DOM after `echarts.init` isn't a supported
    *     scenario (ECharts would need a re-init anyway).
-   *   - Doing it once avoids paying the cost every `update()` /
+   *   - Doing it once avoids paying the cost every data update or
    *     `setTheme()` call when the value can never change.
    *
    * Threaded through every `_apply()` call via {@link RenderContext}.
@@ -272,27 +279,60 @@ export class IChart implements IChartInstance {
     }
   }
 
-  update(newData?: ChartData, newOptions?: AnyChartOptions): void {
-    const type = this._pendingType ?? this._type;
-    let data = this._data;
-    if (newData !== undefined) {
-      // Only fold partial updates when both frames pass the adapter guard.
-      const adapter = getAdapter(type);
-      data =
-        adapter?.mergeData &&
-        adapter.validate(this._data) &&
-        adapter.validate(newData)
-          ? adapter.mergeData(this._data, newData)
-          : newData;
+  setData(data: ChartData, { options }: ChartDataUpdateOptions = {}): void {
+    this._updateFrame(options, () => data, this._pendingType ?? this._type);
+  }
+
+  appendData(batch: XYData, { maxPoints, options }: ChartAppendOptions = {}): void {
+    this._updateFrame(options, (mergedOptions) => {
+      const adapter = this._getDataUpdateAdapter();
+      if (!adapter?.appendData) {
+        throw new TypeError(`The "${this._type}" chart adapter does not support appendData().`);
+      }
+      return adapter.appendData(this._data, batch, maxPoints, mergedOptions);
+    });
+  }
+
+  patchData(data: ChartData, { options }: ChartDataUpdateOptions = {}): void {
+    this._updateFrame(options, () => {
+      const adapter = this._getDataUpdateAdapter();
+      if (!adapter?.mergeData) {
+        throw new TypeError(`The "${this._type}" chart adapter does not support patchData().`);
+      }
+      if (!adapter.validate(this._data) || !adapter.validate(data)) {
+        throw new TypeError(`Invalid data for chart type "${this._type}" in patchData().`);
+      }
+      return adapter.mergeData(this._data, data);
+    });
+  }
+
+  updateOptions(options: AnyChartOptions): void {
+    this._updateFrame(options);
+  }
+
+  private _getDataUpdateAdapter() {
+    if (this._pendingType !== undefined && this._pendingType !== this._type) {
+      throw new TypeError('Changing chart type requires a complete frame via setData().');
     }
+    return getAdapter(this._type);
+  }
+
+  private _updateFrame(
+    newOptions?: AnyChartOptions,
+    resolveData?: (options: AnyChartOptions) => ChartData,
+    type = this._type,
+  ): void {
+    if (this._disposed) return;
     const options = newOptions ? { ...this._options, ...newOptions } : this._options;
+    const data = resolveData ? resolveData(options) : this._data;
     const renderOptions = newOptions && 'theme' in newOptions ? resolveChartTheme(options) : { options };
 
     // Measure the gap between accepted updates for streaming animation.
-    const now = performance.now();
-    const observedFrameMs =
-      this._lastUpdateAt !== null ? now - this._lastUpdateAt : undefined;
-    this._applyInput({ type, data, ...renderOptions, optionsPatch: newOptions, updatedAt: now }, {
+    const updatedAt = resolveData ? performance.now() : undefined;
+    const observedFrameMs = updatedAt !== undefined && this._lastUpdateAt !== null
+      ? updatedAt - this._lastUpdateAt
+      : undefined;
+    this._applyInput({ type, data, ...renderOptions, optionsPatch: newOptions, updatedAt }, {
       observedFrameMs,
       maxRaceGridRight: this._maxGridRight || undefined,
     });
@@ -424,7 +464,7 @@ export class IChart implements IChartInstance {
   /**
    * Stop pinning a per-chart `theme` and follow global theme switches again.
    *
-   * Shorthand for `update(undefined, { theme: undefined })` that also
+   * Shorthand for `updateOptions({ theme: undefined })` that also
    * repaints immediately against the active theme.
    */
   clearTheme(): void {
@@ -438,7 +478,7 @@ export class IChart implements IChartInstance {
    * Point the live ECharts instance at `name` (no-op when it already is).
    *
    * ECharts' theme is instance state, so every path that changes the
-   * effective theme — `setTheme()` and `update(_, { theme })` — has to go
+   * effective theme — `setTheme()` and `updateOptions({ theme })` — has to go
    * through here, otherwise the adapter repaints with the new palette while
    * the instance keeps the old theme's axis/title/tooltip chrome.
    */
@@ -465,7 +505,7 @@ export class IChart implements IChartInstance {
     // against the new viewport. Other adapters' resolved options don't
     // depend on container dims, so this is a deterministic no-op for
     // them. Race-frame timing (`_lastUpdateAt`) is intentionally
-    // untouched — only `update()` advances it — so a flurry of resize
+    // untouched — only data updates advance it — so a flurry of resize
     // events can't poison `observedFrameMs`.
     this._apply();
   }
@@ -631,7 +671,7 @@ export class IChart implements IChartInstance {
     });
   }
 
-  /** Stage a chart type change for the next data update (used by the web component). */
+  /** Stage a chart type change for the next setData() call (used by the web component). */
   setType(type: string): void {
     this._pendingType = type;
   }
@@ -815,7 +855,7 @@ export class IChart implements IChartInstance {
 
   /**
    * Lift the high-water mark for `grid.right` from the resolved option so
-   * the next `update()` can feed it back via {@link RenderContext}. Race
+   * the next data update can feed it back via {@link RenderContext}. Race
    * adapters use this to keep label headroom monotonic — see
    * `resolveRaceLabelHeadroom`. Tolerant of options without a grid (e.g.
    * pie, gauge) and of `grid` being either an object or an array.

@@ -50,7 +50,7 @@ const chart = createChart(
 );
 
 // Update / resize later:
-chart.update(newData, newOptions);
+chart.setData(newData, { options: newOptions });
 chart.resize();
 
 // Container changes are observed automatically by default. Set
@@ -73,7 +73,7 @@ call `chart.resize()` after a container-only layout change in those browsers.
 
 Native legend visibility and zoom survive resize, data updates, and theme
 changes. Pass a new `dataZoom` setting or set `echarts.legend.selected` in
-`chart.update()` to replace the corresponding user selection.
+`chart.updateOptions()` to replace the corresponding user selection.
 
 ### Loading, empty, and error states
 
@@ -109,7 +109,7 @@ const chart = createChart(el, 'line', data, {
 
 chart.setStatus({ type: 'loading', message: 'Refreshing…' });
 // After your request completes:
-chart.update(nextData);
+chart.setData(nextData);
 chart.setStatus({ type: 'ready' });
 
 // Or show an explicit empty / error state:
@@ -495,7 +495,7 @@ configure({
 ### Per-chart theme precedence
 
 A chart created with `options.theme` — or pinned later via `chart.setTheme(name)`
-/ `chart.update(data, { theme })` — keeps that theme when the global theme
+/ `chart.updateOptions({ theme })` — keeps that theme when the global theme
 changes. `switchTheme()`, `configure({ theme })`, and
 `syncThemeWithElementAttribute()` all skip pinned charts:
 
@@ -508,7 +508,7 @@ configure({ theme: darkConfig }); // same — the pinned chart is untouched
 chart.getTheme();                 // the theme this chart actually uses
 
 chart.clearTheme();               // stop pinning → follow global switches again
-chart.update(undefined, { theme: undefined }); // same effect
+chart.updateOptions({ theme: undefined }); // same effect
 
 switchTheme('dark', { force: true }); // escape hatch: override pinned charts too
 ```
@@ -791,7 +791,7 @@ const stop2 = syncThemeWithPreference({
 React to an active-theme change with the callback API, or with the DOM event
 when the listener is not part of the icharts consumer (e.g. a stylesheet
 manager). `switchTheme()`, `configure({ theme })` and both auto-sync helpers
-notify; per-chart `setTheme()` / `update(_, { theme })` do not.
+notify. Per-chart `setTheme()` and `updateOptions({ theme })` affect only that chart.
 
 ```ts
 import { onThemeChange, THEME_CHANGE_EVENT } from '@bndynet/icharts';
@@ -825,7 +825,10 @@ off(); // unsubscribe
 
 | Method | Description |
 |--------|-------------|
-| `update(data?, options?)` | Re-render with new data / options |
+| `setData(data, { options }?)` | Replace the data with a complete snapshot. |
+| `appendData(batch, { maxPoints, options }?)` | Append new observations to line, area, and non-race bar charts. |
+| `patchData(data, { options }?)` | Update a gauge or liquid-progress reading and retain omitted fields. |
+| `updateOptions(options)` | Apply a shallow patch to the current chart options. |
 | `setStatus(status)` | Show a loading, empty, error, or ready state without replacing chart data |
 | `setTheme(name)` | Pin this chart to a registered theme (survives global theme switches) |
 | `getTheme()` | The theme this chart is currently rendering with |
@@ -835,6 +838,29 @@ off(); // unsubscribe
 | `getEChartsInstance()` | Access the underlying ECharts instance |
 | `highlight(target)` | Put data into the highlight (emphasis) state. `target` is a name string (shorthand for `{ name }`, matches across all series) or `{ name?, seriesName?, seriesIndex?, dataIndex? }`. Pair with `unhighlight` — see [Cross-chart linkage](#cross-chart-linkage). |
 | `unhighlight(target?)` | Clear a highlight (the counterpart to `highlight`; wraps ECharts' `downplay`). Call with no argument to clear every highlight on the chart. |
+
+### Dynamic updates
+
+Pass data as the first argument. In the optional second argument, place chart options under `options` to apply them in the same render as the data change. For `appendData()`, `maxPoints` sits alongside `options` and caps the retained points for that call. The example below keeps up to 600 points and displays the most recent 60 seconds. [Appending XY data](docs/chart-xy.md#appending-xy-data) covers batch alignment.
+
+```ts
+raceChart.setData(nextFrame, { options: { title: 'Next year' } });
+
+const now = Date.now();
+telemetryChart.appendData(nextBatch, {
+  maxPoints: 600,
+  options: { xAxis: { type: 'time', dateFormat: 'mm:ss', min: now - 60_000, max: now } },
+});
+
+// Update the reading and chart title together, keeping the existing max and label.
+gaugeChart.patchData({ value: 72 }, {
+  options: { title: 'Live CPU utilization' },
+});
+
+gaugeChart.updateOptions({ title: 'CPU utilization' });
+```
+
+`<i-chart>.data` sets a complete snapshot. For imperative updates on the component, use the instance returned by `getChartInstance()` after it mounts.
 
 ### Legend selection
 
@@ -858,13 +884,13 @@ const chart = createChart(el, 'line', data, {
 });
 
 // Click another name, then update data: background highlights are retained.
-chart.update(nextData);
+chart.setData(nextData);
 
 // Explicitly passing selected replaces the current highlights.
-chart.update(undefined, { legend: { selection: { selected: ['Revenue'], onChange: onLegendChange } } });
+chart.updateOptions({ legend: { selection: { selected: ['Revenue'], onChange: onLegendChange } } });
 
 // Single mode is also available.
-chart.update(undefined, { legend: { selection: { mode: 'single', onChange: onLegendChange } } });
+chart.updateOptions({ legend: { selection: { mode: 'single', onChange: onLegendChange } } });
 ```
 
 Highlights survive data updates, theme switches, and resize. New names start
@@ -917,7 +943,7 @@ interface ChartEventContext {
   `'axis'` event kind (ECharts clicks always hit a single data item).
 - `data` is `undefined` when the hit wasn't on a series item (legend, title,
   empty canvas) — fall back to `componentType` / `raw`.
-- Handlers stay in sync across `update({ events })` (no stacked listeners) and
+- Handlers stay in sync across `updateOptions({ events })` (no stacked listeners) and
   are detached on `dispose()`. A throwing handler is swallowed so it can't
   break ECharts' event dispatch.
 - For events not covered (`legendselectchanged`, `datazoom`, …) use
@@ -987,7 +1013,7 @@ createChart(el, 'pie', { categories: [], series: [] });
 
 Passing a dynamic `string` type still works and falls back to the broad
 `ChartData` / `AnyChartOptions` unions. The same inference applies to
-`chart.update(data, options)`.
+the instance's data and options methods.
 
 ---
 
@@ -1045,8 +1071,9 @@ The object returned by `resolve` and the adapter itself support a few optional h
 | Field | On | Purpose |
 |-------|----|---------|
 | `onInit(instance)` | resolve result | Runs after the first `setOption` — attach event listeners, read canvas dimensions, etc. |
-| `notMerge` | resolve result | Forwarded to ECharts `setOption(option, notMerge)`. Default `true` (full replace); set `false` to let ECharts animate transitions across successive `update()` calls. |
-| `mergeData(prev, next)` | adapter | Fold the next `update()` data into the previous frame instead of replacing it — lets a live chart accept a partial patch (e.g. gauge `update({ value })` carries `max` / `label` forward). The engine only calls it when both frames pass `validate`. |
+| `notMerge` | resolve result | Forwarded to ECharts `setOption(option, notMerge)`. Default `true` (full replace); set `false` to let ECharts animate transitions across successive data updates. |
+| `mergeData(prev, next)` | adapter | Fold `patchData(data)` into the previous frame. The engine only calls it when both frames pass `validate`. |
+| `appendData(prev, batch, maxPoints, options)` | adapter | Build the next frame for `chart.appendData()`. Receives the effective chart options and the requested point limit. |
 | `clearOnThemeChange` | adapter | When `true`, the engine clears the instance before repainting on `setTheme()` — needed by custom-series renderers (e.g. wordcloud) that leave stale marks during diff/merge. |
 
 **`onInit` cleanup.** If `onInit` wires a `ResizeObserver`, event listener, or

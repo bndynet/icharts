@@ -55,13 +55,13 @@ const chart = createChart(el, 'line', data, {
 });
 
 // Click Expenses: both entries get backgrounds, and both lines stay visible.
-chart.update({
+chart.setData({
   ...data,
   series: data.series.map((s) => ({ ...s, data: s.data.map((v) => v + 100) })),
 });
 
 // Explicitly passing selected resets the background highlights.
-chart.update(undefined, { legend: { selection: { selected: ['Revenue'] } } });</pre>
+chart.updateOptions({ legend: { selection: { selected: ['Revenue'] } } });</pre>
       </template>
     </DemoCard>
 
@@ -94,7 +94,7 @@ const chart = createChart(el, 'pie', data, {
 });
 
 // Click another legend item: highlight moves; all slices stay visible.
-chart.update(data.map((slice) => ({ ...slice, value: slice.value + 5 })));</pre>
+chart.setData(data.map((slice) => ({ ...slice, value: slice.value + 5 })));</pre>
       </template>
     </DemoCard>
 
@@ -191,21 +191,21 @@ function lineData(frame: number) {
 }
 
 function updateLineData(): void {
-  lineChart?.update(lineData(++lineFrame));
+  lineChart?.setData(lineData(++lineFrame));
 }
 
 function resetLineSelection(): void {
-  lineChart?.update(undefined, { legend: { selection: { selected: ['Revenue'], onChange: onLineChange } } });
+  lineChart?.updateOptions({ legend: { selection: { selected: ['Revenue'], onChange: onLineChange } } });
   lineSelected.value = ['Revenue'];
 }
 
 function updatePieData(): void {
   pieFrame += 1;
-  pieChart?.update(pieData.map((slice, i) => ({ ...slice, value: slice.value + pieFrame * (i + 1) })));
+  pieChart?.setData(pieData.map((slice, i) => ({ ...slice, value: slice.value + pieFrame * (i + 1) })));
 }
 
 function resetPieSelection(): void {
-  pieChart?.update(undefined, { legend: { show: true, selection: { mode: 'single', selected: ['Chrome'], onChange: onPieChange } } });
+  pieChart?.updateOptions({ legend: { show: true, selection: { mode: 'single', selected: ['Chrome'], onChange: onPieChange } } });
   pieSelected.value = ['Chrome'];
 }
 

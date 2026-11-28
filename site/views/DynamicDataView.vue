@@ -7,11 +7,8 @@
       style="margin-bottom: 24px;"
     >
       <template #default>
-        These demos drive the chart with
-        <el-tag size="small" type="info" effect="plain" style="margin: 0 4px;">setInterval</el-tag>
-        →
-        <el-tag size="small" type="info" effect="plain" style="margin: 0 4px;">chart.update(nextFrame)</el-tag>.
-        The library renders one frame per call and ECharts animates the value/position transitions between frames.
+        The race demos submit snapshots with <code>setData()</code>.
+        The telemetry demo sends new observations with <code>appendData()</code>.
       </template>
     </el-alert>
 
@@ -84,7 +81,7 @@ let year = 1960;
 const timer = setInterval(() =&gt; {
   year++;
   if (year &gt; 2030) { clearInterval(timer); return; }
-  chart.update(frameFor(year), { title: `Population by Country — ${year}` });
+  chart.setData(frameFor(year), { options: { title: `Population by Country — ${year}` } });
 }, 500);</pre>
         </details>
       </el-card>
@@ -112,56 +109,36 @@ const timer = setInterval(() =&gt; {
 
         <details>
           <summary>Show code</summary>
-          <pre v-pre class="code-block">// Sliding-window streaming. Both xAxis edges slide each tick — left =
-// now - windowMs, right = now. Existing points keep their absolute
-// timestamp, so they slide leftward smoothly as the window moves.
-//
-// IMPORTANT — pruning strategy: ECharts diffs line series by array INDEX.
-// Calling `arr.shift()` every tick shifts every remaining index, which
-// morphs each point to its right neighbor's old position and fights the
-// axis-slide animation (visible as "shudder" at the left edge once the
-// line has filled the window). Instead, keep a large buffer (e.g. 5× the
-// visible window) and prune in rare batches — every dropped point is far
-// off-screen by then, so the visible portion stays index-stable.
-const WINDOW_MS = 60_000;
-const TICK_MS   = 200;
-const HIGH_MS   = WINDOW_MS * 5;  // start pruning when buffer exceeds this
-const LOW_MS    = WINDOW_MS * 3;  // ...drop down to this on prune
-const series = { cpu: [] as [number, number][], mem: [] as [number, number][] };
+          <pre v-pre class="code-block">const WINDOW_MS = 60_000;
+const TICK_MS = 200;
+const MAX_POINTS = Math.ceil(WINDOW_MS / TICK_MS) * 2;
 
-function pushAndMaybePrune() {
-  const now = Date.now();
-  series.cpu.push([now, randomCpu()]);
-  series.mem.push([now, randomMem()]);
-  const oldest = series.cpu[0]?.[0];
-  if (oldest !== undefined && now - oldest &gt; HIGH_MS) {
-    const cutoff = now - LOW_MS;
-    while (series.cpu.length &amp;&amp; series.cpu[0][0] &lt; cutoff) series.cpu.shift();
-    while (series.mem.length &amp;&amp; series.mem[0][0] &lt; cutoff) series.mem.shift();
-  }
-}
-
-function frameNow() {
+function sample(now: number) {
   return {
-    categories: series.cpu.map(([t]) =&gt; t),
+    categories: [now],
     series: [
-      { name: 'CPU %',    data: series.cpu.map(([, v]) =&gt; v) },
-      { name: 'Memory %', data: series.mem.map(([, v]) =&gt; v) },
+      { name: 'CPU %', data: [randomCpu()] },
+      { name: 'Memory %', data: [randomMem()] },
     ],
   };
 }
 
-const chart = createChart(el, 'line', frameNow(), {
-  variant: 'race',                                  // frameDuration auto-measured
-  xAxis: { dateFormat: 'mm:ss', max: Date.now() },  // max slides each frame
-  yAxis: { min: 0, max: 100 },                      // pinned domain — no jiggle
+function timeAxis(now: number) {
+  return { type: 'time' as const, dateFormat: 'mm:ss', min: now - WINDOW_MS, max: now };
+}
+
+const start = Date.now();
+const chart = createChart(el, 'line', sample(start), {
+  variant: 'race',
+  xAxis: timeAxis(start),
+  yAxis: { min: 0, max: 100 },
 });
 
-setInterval(() =&gt; {
-  pushAndMaybePrune();
+const timer = setInterval(() =&gt; {
   const now = Date.now();
-  chart.update(frameNow(), {
-    xAxis: { dateFormat: 'mm:ss', min: now - WINDOW_MS, max: now },
+  chart.appendData(sample(now), {
+    maxPoints: MAX_POINTS,
+    options: { xAxis: timeAxis(now) },
   });
 }, TICK_MS);</pre>
         </details>
@@ -213,7 +190,7 @@ let year = 1960;
 const timer = setInterval(() =&gt; {
   year++;
   if (year &gt; 2030) { clearInterval(timer); return; }
-  chart.update(frameFor(year), { title: `Population — ${year}` });
+  chart.setData(frameFor(year), { options: { title: `Population — ${year}` } });
 }, 500);</pre>
         </details>
       </el-card>
@@ -277,7 +254,7 @@ const chartLineRaceEl = ref<HTMLElement>();
 const chartStreamingEl = ref<HTMLElement>();
 let chart: IChartInstance | null = null;
 let lineChart: IChartInstance | null = null;
-let streamChart: IChartInstance | null = null;
+let streamChart: IChartInstance<'line'> | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 let streamTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -390,8 +367,8 @@ function tick(): void {
   }
   currentYear.value += 1;
   const newTitle = titleFor(currentYear.value);
-  chart?.update(frameFor(currentYear.value), { title: newTitle });
-  lineChart?.update(lineFrameFor(currentYear.value), { title: newTitle });
+  chart?.setData(frameFor(currentYear.value), { options: { title: newTitle } });
+  lineChart?.setData(lineFrameFor(currentYear.value), { options: { title: newTitle } });
 }
 
 function play(): void {
@@ -413,8 +390,8 @@ function restart(): void {
   pause();
   currentYear.value = START_YEAR;
   const t = titleFor(START_YEAR);
-  chart?.update(frameFor(START_YEAR), { title: t });
-  lineChart?.update(lineFrameFor(START_YEAR), { title: t });
+  chart?.setData(frameFor(START_YEAR), { options: { title: t } });
+  lineChart?.setData(lineFrameFor(START_YEAR), { options: { title: t } });
   play();
 }
 
@@ -431,14 +408,9 @@ function titleFor(year: number): string {
 const STREAM_WINDOW_MS = 60_000;
 const STREAM_TICK_MS = 200;
 const STREAM_WINDOW_S = STREAM_WINDOW_MS / 1000;
-
-interface StreamPoint {
-  t: number;
-  v: number;
-}
+const STREAM_MAX_POINTS = Math.ceil(STREAM_WINDOW_MS / STREAM_TICK_MS) * 2;
 
 const streamingRunning = ref(false);
-const streamSeries: Record<'cpu' | 'mem', StreamPoint[]> = { cpu: [], mem: [] };
 let cpuLevel = 40;
 let memLevel = 55;
 
@@ -450,49 +422,27 @@ function nextStreamValue(prev: number, drift: number): number {
   return Math.max(0, Math.min(100, next));
 }
 
-// Pruning budget: hold ~5× the visible window in memory, drop down to ~3×
-// when the high-water mark is hit. Pruning ONE point per tick is what causes
-// the "left-edge shudder": ECharts diffs line series by array INDEX, so a
-// single shift() at the head morphs every remaining point to its right
-// neighbor's old position. That morph fights the axis-slide animation and
-// the left-edge clip interpolation, producing visible jitter at the moment
-// the leftmost on-screen point would otherwise be sliding cleanly out of
-// view. Pruning in rare, large chunks limits the morph events to once every
-// ~7 minutes — and since every dropped point is already far off-screen, the
-// remaining visible points morph by an amount the user can't see.
-const STREAM_PRUNE_HIGH_MS = STREAM_WINDOW_MS * 5; // ~5 min total buffer
-const STREAM_PRUNE_LOW_MS = STREAM_WINDOW_MS * 3;  // shrink back to ~3 min
-
-function pushStreamPoint(): void {
-  const now = Date.now();
+function sampleStreamPoint(now: number): XYData {
   cpuLevel = nextStreamValue(cpuLevel, 12);
   memLevel = nextStreamValue(memLevel, 4);
-  streamSeries.cpu.push({ t: now, v: Number(cpuLevel.toFixed(1)) });
-  streamSeries.mem.push({ t: now, v: Number(memLevel.toFixed(1)) });
-
-  const oldest = streamSeries.cpu[0];
-  if (oldest && now - oldest.t > STREAM_PRUNE_HIGH_MS) {
-    const cutoff = now - STREAM_PRUNE_LOW_MS;
-    while (streamSeries.cpu.length && streamSeries.cpu[0].t < cutoff) streamSeries.cpu.shift();
-    while (streamSeries.mem.length && streamSeries.mem[0].t < cutoff) streamSeries.mem.shift();
-  }
-}
-
-function streamFrame(): XYData {
   return {
-    categories: streamSeries.cpu.map((p) => p.t),
+    categories: [now],
     series: [
-      { name: 'CPU %', data: streamSeries.cpu.map((p) => p.v) },
-      { name: 'Memory %', data: streamSeries.mem.map((p) => p.v) },
+      { name: 'CPU %', data: [Number(cpuLevel.toFixed(1))] },
+      { name: 'Memory %', data: [Number(memLevel.toFixed(1))] },
     ],
   };
 }
 
+function streamTimeAxis(now: number) {
+  return { type: 'time' as const, min: now - STREAM_WINDOW_MS, max: now, dateFormat: 'mm:ss' };
+}
+
 function streamTick(): void {
-  pushStreamPoint();
   const now = Date.now();
-  streamChart?.update(streamFrame(), {
-    xAxis: { min: now - STREAM_WINDOW_MS, max: now, dateFormat: 'mm:ss' },
+  streamChart?.appendData(sampleStreamPoint(now), {
+    maxPoints: STREAM_MAX_POINTS,
+    options: { xAxis: streamTimeAxis(now) },
   });
 }
 
@@ -512,16 +462,10 @@ function stopStreaming(): void {
 
 function resetStreaming(): void {
   stopStreaming();
-  streamSeries.cpu = [];
-  streamSeries.mem = [];
   cpuLevel = 40;
   memLevel = 55;
-  // Seed with one point so the chart has something to render.
-  pushStreamPoint();
   const now = Date.now();
-  streamChart?.update(streamFrame(), {
-    xAxis: { min: now - STREAM_WINDOW_MS, max: now, dateFormat: 'mm:ss' },
-  });
+  streamChart?.setData(sampleStreamPoint(now), { options: { xAxis: streamTimeAxis(now) } });
   startStreaming();
 }
 
@@ -530,7 +474,7 @@ onMounted(() => {
   configure({ consistentColors: false });
 
   // `race.frameDuration` is omitted on all three race charts below — the
-  // library auto-measures the interval between `chart.update()` calls and
+  // library auto-measures the interval between data changes and
   // uses it as the animation duration. Set it explicitly only when you
   // want to override the natural cadence.
   chart = createChart(chartRaceEl.value!, 'bar', frameFor(START_YEAR), {
@@ -574,14 +518,13 @@ onMounted(() => {
   });
 
   // Live streaming demo: seed with one point and a sliding-window axis.
-  pushStreamPoint();
   const streamNow = Date.now();
-  streamChart = createChart(chartStreamingEl.value!, 'line', streamFrame(), {
+  streamChart = createChart(chartStreamingEl.value!, 'line', sampleStreamPoint(streamNow), {
     variant: 'race',
     // Pin the y-axis (0..100 percent gauge) — without this, ECharts would
     // re-fit it every tick and the lines would bob vertically.
     yAxis: { min: 0, max: 100 },
-    xAxis: { min: streamNow - STREAM_WINDOW_MS, max: streamNow, dateFormat: 'mm:ss' },
+    xAxis: streamTimeAxis(streamNow),
   });
 
   switchTheme(theme.value);

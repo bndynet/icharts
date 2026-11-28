@@ -32,7 +32,7 @@ const listeners = new Set<ThemeChangeListener>();
  * Fires after `switchTheme()` / `configure({ theme })` / the auto-sync
  * helpers have changed the active theme and attempted to repaint every
  * eligible chart. Per-chart switches (`chart.setTheme()`,
- * `update(_, { theme })`) do not fire — they only affect one chart.
+ * `updateOptions({ theme })`) do not fire — they only affect one chart.
  *
  * The current theme is read synchronously from the callback, so
  *

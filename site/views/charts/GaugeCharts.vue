@@ -12,7 +12,7 @@ let value = 72;
 setInterval(() => {
   value = Math.round(Math.max(0, Math.min(100, value + (Math.random() - 0.5) * 8)));
   // Omitted max/label reuse the previous frame; pass '' to clear label.
-  chart.update({ value });
+  chart.patchData({ value });
 }, 800);</pre>
       </template>
     </DemoCard>
@@ -26,7 +26,7 @@ setInterval(() => {
 let cpu = 85;
 setInterval(() => {
   cpu = Math.round(Math.max(5, Math.min(98, cpu + (Math.random() - 0.5) * 6)));
-  chart.update({ value: cpu });
+  chart.patchData({ value: cpu });
 }, 600);</pre>
       </template>
     </DemoCard>
@@ -78,8 +78,8 @@ onMounted(() => {
   timer = setInterval(() => {
     score = Math.round(clamp(0, 100, score + (Math.random() - 0.5) * 8));
     cpu = Math.round(clamp(5, 98, cpu + (Math.random() - 0.5) * 6));
-    gaugeChart?.update({ value: score });
-    pctChart?.update({ value: cpu });
+    gaugeChart?.patchData({ value: score });
+    pctChart?.patchData({ value: cpu });
   }, TICK_MS);
 });
 

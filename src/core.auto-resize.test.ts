@@ -88,15 +88,15 @@ describe('IChart automatic resize', () => {
     expect(observer.disconnect).toHaveBeenCalledOnce();
   });
 
-  it('allows automatic resize to be disabled and re-enabled through update()', () => {
+  it('allows automatic resize to be disabled and re-enabled through updateOptions()', () => {
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);
     const container = makeContainer();
     const chart = new IChart(container, 'auto-resize-stub', data, { autoResize: false });
 
     expect(ResizeObserverStub.instances).toHaveLength(0);
-    chart.update(undefined, { autoResize: true });
+    chart.updateOptions({ autoResize: true });
     expect(ResizeObserverStub.instances).toHaveLength(1);
-    chart.update(undefined, { autoResize: false });
+    chart.updateOptions({ autoResize: false });
     expect(ResizeObserverStub.instances[0].disconnect).toHaveBeenCalledOnce();
     chart.dispose();
   });

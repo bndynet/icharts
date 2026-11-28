@@ -187,7 +187,7 @@ export class IChartElement extends LitElement {
       changed.has('data') ||
       changed.has('options')
     ) {
-      this.renderChart();
+      this.renderChart(changed.has('type') || changed.has('data'));
     } else if (changed.has('status')) {
       const status = this.currentStatus();
       this.engine?.setStatus(status);
@@ -214,7 +214,7 @@ export class IChartElement extends LitElement {
     return this.engine;
   }
 
-  private renderChart(): void {
+  private renderChart(replaceData: boolean): void {
     const container = this.shadowRoot?.querySelector(
       '.ichart-container',
     ) as HTMLElement | null;
@@ -238,8 +238,12 @@ export class IChartElement extends LitElement {
         status: this.currentStatus(),
       });
     } else {
-      this.engine.setType(this.type);
-      this.engine.update(this.data, patch);
+      if (replaceData) {
+        this.engine.setType(this.type);
+        this.engine.setData(this.data, { options: patch });
+      } else {
+        this.engine.updateOptions(patch ?? {});
+      }
       this.engine.setStatus(this.currentStatus());
     }
     if (this.appliedOptions?.value !== options) {

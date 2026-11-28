@@ -286,7 +286,7 @@ createChart(el, 'line', waveform, {
 
 ### Bar Race (Dynamic Sorting Bar Chart)
 
-`variant: 'race'` renders one ranked snapshot per call. You drive the animation by calling `chart.update(nextFrame)` on your own interval — the library handles the smooth value/position transitions in between.
+`variant: 'race'` renders one ranked snapshot per call. Call `chart.setData(nextFrame)` on an interval to animate value and position transitions between frames.
 
 ```ts
 const racers = ['USA', 'China', 'India', 'Brazil', 'Japan'];
@@ -311,7 +311,7 @@ let year = 1950;
 const timer = setInterval(() => {
   year++;
   if (year > 2023) { clearInterval(timer); return; }
-  chart.update(frameFor(year), { title: `Population — ${year}` });
+  chart.setData(frameFor(year), { options: { title: `Population — ${year}` } });
 }, 1000);
 ```
 
@@ -321,7 +321,7 @@ Rules for the data you feed each frame:
 - Do **not** pre-sort. `realtimeSort: true` is on by default; just supply raw values for each racer in their registered order.
 - For racers that are absent in a given frame, use `0` (or `null`) rather than removing them from `categories`.
 - Use only `series[0]` — bar race shows a single ranked metric. Additional series are ignored.
-- **Don't repeat your tick interval.** The library auto-measures the gap between `chart.update()` calls and uses it as the per-frame animation duration; just call `update()` on your own `setInterval` and the animation paces itself. Pass `race.frameDuration` only to override that (e.g. to deliberately slow a fast stream for readability).
+- The library measures the interval between `setData()` calls and uses it as the animation duration. Pass `race.frameDuration` to override the measured cadence.
 - **Right-side label headroom is automatic.** The plot area's `grid.right` is sized to the widest value string in the current frame (canvas-measured) and grows monotonically across frames so digit flips don't jitter the layout. Set `grid.right` explicitly to opt out, or `race.showValueLabel: false` to skip the reserve entirely.
 
 Race-specific options live under `race`:
@@ -343,7 +343,7 @@ Add `colorByCategory: true` to give every racer its own color (matches the look 
 
 ### Line Race (Animated Multi-Line Trail Chart)
 
-`variant: 'race'` on a line chart turns repeated `chart.update(nextFrame)` calls into a smooth animation: each line extends with the new tail point and a tracking label at the line's leading edge ticks to the latest value.
+`variant: 'race'` on a line chart animates each data change. Each line extends with the new tail point, and its tracking label shows the latest value.
 
 ```ts
 const racers = ['China', 'India', 'USA', 'Nigeria', 'Pakistan'];
@@ -368,15 +368,15 @@ let year = 1960;
 const timer = setInterval(() => {
   year++;
   if (year > 2030) { clearInterval(timer); return; }
-  chart.update(frameFor(year), { title: `Population — ${year}` });
+  chart.setData(frameFor(year), { options: { title: `Population — ${year}` } });
 }, 500);
 ```
 
 Rules for the data you feed each frame:
 
 - `series[i].name` is the racer identity — keep names **stable across frames**. ECharts diffs series by name to animate transitions; renaming a series will reset its trail.
-- Each frame typically carries the **full trail** (categories + each series's data extended by one point). Don't ship just the latest point — the chart needs the history to render the line.
-- **Don't repeat your tick interval.** The library auto-measures the gap between `chart.update()` calls and uses it as the per-frame animation duration; just call `update()` on your own `setInterval` and the animation paces itself. Pass `race.frameDuration` only when you want to override the measured cadence.
+- Pass the **full trail** to `setData()`. If the source sends new observations as batches, use [`appendData()`](#appending-xy-data).
+- The library uses the measured gap between calls as the per-frame animation duration. Pass `race.frameDuration` to override the measured cadence.
 - **Right-side end-label headroom is automatic.** The plot area's `grid.right` is sized to the widest `<seriesName> <value>` string in the current frame and grows monotonically as labels widen, so digit flips don't jitter the lines. Set `grid.right` explicitly to opt out, or `race.showValueLabel: false` to skip the reserve entirely.
 - A reasonable racer count is 3–8 lines. More lines work but end-labels start overlapping.
 
@@ -411,7 +411,29 @@ createChart(el, 'line', frameAt(1960), {
 });
 ```
 
-For **live streaming** with an unknown end-time, use a **sliding window**: keep a growing buffer of points, and update `xAxis.min` / `xAxis.max` to `[now - windowMs, now]` on every frame. Both edges slide in lock-step so points keep their absolute timestamp positions — that's the canonical heart-rate-monitor look. See the "Live Streaming" card on the Dynamic Data demo page for a full example.
+For live streaming, move both X-axis bounds with each batch. Line race measures the interval between data updates to set the animation duration. A time axis lets the animation match retained points by timestamp after older points leave the buffer.
+
+### Appending XY data
+
+Use `chart.appendData(batch, { maxPoints, options })` on a `line`, `area`, or non-race `bar` instance. The batch contains the new categories and observations in the normal `XYData` shape. Declare the series with unique names when creating the chart. The batch can supply those series in any order. Each supplied series must have one finite number or `null` per new category, and omitted series receive `null` for those categories. Use `setData()` to reset the frame or change the set of series.
+
+`maxPoints` is an optional positive safe integer. It keeps the newest categories and their aligned values in the order they were supplied. Set it on each append to keep the buffer bounded. The optional `options` patch applies in the same render.
+
+```ts
+const now = Date.now();
+chart.appendData({
+  categories: [now],
+  series: [
+    { name: 'CPU %', data: [42.1] },
+    { name: 'Memory %', data: [63.5] },
+  ],
+}, {
+  maxPoints: 600,
+  options: { xAxis: { type: 'time', dateFormat: 'mm:ss', min: now - 60_000, max: now } },
+});
+```
+
+The Dynamic Data demo uses this pattern for a 60-second visible window. The X-axis bounds control what's visible, and `maxPoints` controls how much data the chart retains.
 
 > **Trap — don't `shift()` per tick.** ECharts diffs line series by array **index**, not by timestamp. If you prune one point at the head every tick (e.g. `data.shift()` to keep the array bounded), every remaining index shifts by one, which morphs each point to its right neighbor's old position and fights the axis-slide animation. The visible symptom is a "shudder" at the leftmost edge once the line has filled the window. Fix: keep a generous buffer (e.g. 5× the visible window) and prune in rare, large batches — the dropped points are far off-screen by then, so the visible portion stays index-stable.
 

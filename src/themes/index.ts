@@ -144,7 +144,7 @@ interface GlobalThemeTarget extends IChartInstance {
  * theme to every live chart **that does not pin its own theme**.
  *
  * Per-chart precedence: a chart created with `options.theme` (or pinned via
- * `chart.setTheme()` / `update(_, { theme })`) keeps its theme and is not
+ * `chart.setTheme()` / `updateOptions({ theme })`) keeps its theme and is not
  * repainted. Pass `{ force: true }` to override those charts too.
  *
  * Pinned entries from {@link setColorMap} are preserved — they live in a

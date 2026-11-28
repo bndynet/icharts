@@ -68,7 +68,7 @@ export function configure(opts: Partial<IChartsConfig>): void {
     // palette drift this rebuild is meant to fix. See registry.ts.
     pruneDetachedCharts();
     for (const chart of chartRegistry) {
-      chart.update();
+      chart.updateOptions({});
     }
   }
 

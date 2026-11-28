@@ -27,7 +27,7 @@ function expectRenderedTheme(chart: IChartInstance<'line'>, name: string): void 
 }
 
 describe('IChart unknown theme fallback', () => {
-  it.each(['creation', 'update', 'setTheme'] as const)(
+  it.each(['creation', 'updateOptions', 'setTheme'] as const)(
     'follows later global themes after an unknown theme is requested through %s',
     (method) => {
       switchTheme('light');
@@ -40,13 +40,13 @@ describe('IChart unknown theme fallback', () => {
           theme: method === 'creation' ? missing : 'dark',
         });
         if (method !== 'creation') expectRenderedTheme(chart, 'dark');
-        if (method === 'update') chart.update(undefined, { theme: missing });
+        if (method === 'updateOptions') chart.updateOptions({ theme: missing });
         if (method === 'setTheme') chart.setTheme(missing);
         expectRenderedTheme(chart, 'light');
 
         switchTheme('dark');
         expectRenderedTheme(chart, 'dark');
-        chart.update({ ...data, series: [{ name: 'Sales', data: [5, 10] }] });
+        chart.setData({ ...data, series: [{ name: 'Sales', data: [5, 10] }] });
         expectRenderedTheme(chart, 'dark');
         chart.resize();
         expectRenderedTheme(chart, 'dark');

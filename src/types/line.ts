@@ -16,7 +16,7 @@ export type LineData = XYData;
  * apply when `variant === 'race'`.
  *
  * The library renders a single frame per call; the consumer drives the
- * animation by calling `chart.update(nextFrame)` on their own interval.
+ * animation by calling `chart.setData(nextFrame)` on their own interval.
  * Each frame is a regular {@link LineData} whose `series` names must stay
  * stable across frames (ECharts diffs series by name to animate the
  * transition). Each frame typically extends `categories` and each series
@@ -27,7 +27,7 @@ export interface LineRaceOptions {
    * Transition duration (ms) between consecutive frames.
    *
    * Leave unset — the library auto-measures the interval between your
-   * `chart.update(frame)` calls and uses that as the animation duration
+   * `chart.setData(frame)` calls and uses that as the animation duration
    * (clamped to [80, 3000] ms). Pass an explicit value only to override
    * the measured cadence (e.g. to deliberately slow down a fast stream
    * for readability).

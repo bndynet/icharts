@@ -119,7 +119,7 @@ export interface LegendSelectionChangeEvent {
 export interface LegendSelectionOptions {
   /** Highlight multiple entries by default, or at most one. */
   mode?: 'multiple' | 'single';
-  /** Initial highlights; explicitly passing this again to update() resets them. */
+  /** Initial highlights; explicitly passing this again to updateOptions() resets them. */
   selected?: string[];
   onChange?: (event: LegendSelectionChangeEvent) => void;
 }
@@ -468,7 +468,7 @@ export type ChartEventHandler = (ctx: ChartEventContext) => void;
  * ECharts event of the same intent and receives a normalized
  * {@link ChartEventContext}. The engine binds/unbinds these on the underlying
  * instance across every render (and clears them on `dispose()`), so handlers
- * stay current with `update({ events })` without stacking listeners.
+ * stay current with `updateOptions({ events })` without stacking listeners.
  *
  * For events not covered here (e.g. `legendselectchanged`, `datazoom`), reach
  * for `getEChartsInstance().on(...)` directly.
