@@ -27,6 +27,7 @@ import {
   ensureThemesRegistered,
   resolveThemeName,
   getTheme as resolveThemeDefinition,
+  getThemeColors,
   beginColorRender,
   endColorRender,
   releaseColorOwner,
@@ -87,6 +88,7 @@ export class IChart implements IChartInstance {
   private ecInstance: echarts.ECharts;
   private _appliedComponents: Record<string, unknown> = {};
   private _appliedAnimationOptions: (typeof ANIMATION_OPTION_KEYS)[number][] = [];
+  private _hasAppliedBackgroundColor = false;
   private _appliedAriaOption: unknown;
   private _restoreAriaAttributes?: () => void;
   private _type: string;
@@ -751,7 +753,13 @@ export class IChart implements IChartInstance {
     const replaceAll = replacePrevious || legendModeChanged || animationRemoved || ariaRemoved || (notMerge ?? true);
     const replaceMerge = replaceAll ? [] : MERGEABLE_COMPONENTS.filter((key) =>
       hasRemovedComponentOptions(this._appliedComponents[key], option[key]));
-    const next = !replaceAll && ariaReset ? { ...option, aria: ariaReset } : option;
+    let next = !replaceAll && ariaReset ? { ...option, aria: ariaReset } : option;
+    // A merge retains an old fill when the next option omits it. Submit the
+    // active theme's fill so live series can keep their models.
+    if (!replaceAll && this._hasAppliedBackgroundColor && option.backgroundColor == null) {
+      const backgroundColor = getThemeColors(this._activeTheme).background ?? 'transparent';
+      next = { ...next, backgroundColor };
+    }
     const outgoing = preserveNativeInteractions(next, interaction.state, interaction.reset ?? {}, replaceAll);
     const ariaLabelEnabled = isChartAriaLabelEnabled(aria);
     if (ariaLabelEnabled) {
@@ -768,6 +776,7 @@ export class IChart implements IChartInstance {
     // ECharts sets the attributes on enable, but leaves them on disable.
     if (!ariaLabelEnabled) this._clearAriaAttributes();
     this._appliedAriaOption = aria;
+    this._hasAppliedBackgroundColor = next.backgroundColor != null;
     this._appliedComponents = Object.fromEntries(MERGEABLE_COMPONENTS.map((key) => [key, option[key]]));
     this._appliedAnimationOptions = ANIMATION_OPTION_KEYS.filter((key) => option[key] !== undefined);
     this._legendSelection.render(this._options);

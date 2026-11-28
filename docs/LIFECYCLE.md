@@ -112,7 +112,7 @@ given an unknown name.
 2. beginColorRender(this, theme) … resolveEChartsOption(...) … endColorRender(this)
      (try/finally — brackets the resolve in a color render session so the names
       it resolves under `consistentColors` become this chart's refcounted lease)
-     → { option, onInit?, notMerge? } with common animation and ARIA options applied
+     → { option, onInit?, notMerge? } with common options applied
 3. _legendSelection.prepare(option)    (hide native legend in custom selection mode)
 4. applyConfiguredFontFamilyToOption(option, fontFamily)
 5. _observeGridRight(option)            (race grid.right high-water mark)
@@ -136,6 +136,8 @@ If a previously applied top-level animation option disappears from the
 resolved option, the engine rebuilds the option model to restore ECharts
 defaults. Race adapters always resolve both duration fields so that falling back
 to automatic timing can preserve the existing series models.
+The engine restores the theme background in place when a previously applied
+background override is cleared on a merged chart.
 The engine can clear the shared ARIA settings in place during a merge. Removing
 other native ARIA settings can rebuild the model to clear the old configuration.
 The engine restores the container's original `role` and `aria-label` when

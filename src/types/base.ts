@@ -68,6 +68,8 @@ export interface ChartOptions {
 
   /** Registered theme to pin. An unknown name falls back to following the global theme. */
   theme?: string;
+  /** Chart background color, including SVG output. Omit to use the theme's background. */
+  backgroundColor?: string;
   /** Chart title. Pass a plain string as shorthand or a TitleOptions object for full control. */
   title?: string | TitleOptions;
   /**

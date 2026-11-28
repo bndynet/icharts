@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createChart } from './api.js';
+import { registerTheme } from './themes/index.js';
 
 // Exercise the browser entry's update logic against real ECharts without a
 // canvas by using an SVG instance. This also exposes ECharts' merged option.
@@ -19,6 +20,31 @@ const data = {
 };
 
 describe('race option updates', () => {
+  it('restores the theme background without replacing a live series', () => {
+    const theme = 'race-background';
+    registerTheme({ name: theme, colors: { background: '#182432' } });
+    const chart = createChart({} as HTMLElement, 'line', data, {
+      variant: 'race', theme, backgroundColor: '#abcdef',
+    });
+    try {
+      const ec = chart.getEChartsInstance();
+      const setOption = vi.spyOn(ec, 'setOption');
+      expect(ec.getOption().backgroundColor).toBe('#abcdef');
+
+      chart.updateOptions({ backgroundColor: 'transparent' });
+      expect(ec.getOption().backgroundColor).toBe('transparent');
+
+      chart.updateOptions({ backgroundColor: undefined });
+      expect(ec.getOption().backgroundColor).toBe('#182432');
+      expect(setOption.mock.lastCall?.[1]).toBe(false);
+
+      chart.setTheme('dark');
+      expect(ec.getOption().backgroundColor).toBe('transparent');
+    } finally {
+      chart.dispose();
+    }
+  });
+
   it.each(['line', 'bar'] as const)('resolves each %s race timing override before measured cadence', (type) => {
     const chart = createChart({} as HTMLElement, type, data, {
       variant: 'race',

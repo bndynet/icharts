@@ -1,4 +1,4 @@
-import type * as echarts from 'echarts';
+import { color, type ECharts } from 'echarts';
 import type { ChartData, ChartOptions, XYData } from '../types.js';
 import { applyChartAnimationOptions } from './common/animation.js';
 import { applyChartAriaOptions } from './common/aria.js';
@@ -30,7 +30,7 @@ export type ChartTeardown = () => void;
  */
 export interface ChartSetupResult {
   option: Record<string, unknown>;
-  onInit?: (instance: echarts.ECharts) => void | ChartTeardown;
+  onInit?: (instance: ECharts) => void | ChartTeardown;
   notMerge?: boolean;
 }
 
@@ -210,6 +210,14 @@ function describeDataShape(data: unknown): string {
   return `a ${typeof data}`;
 }
 
+function resolveBackgroundColor(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const fill = value.trim();
+  // SVG serialization may write the original fill string into an attribute.
+  if (!/^[#a-z0-9(),.%+\s-]+$/i.test(fill) || !color.parse(fill)?.every(Number.isFinite)) return undefined;
+  return fill.toLowerCase() === 'transparent' ? 'transparent' : fill;
+}
+
 /**
  * Resolve chart data + options into a ChartSetupResult.
  */
@@ -239,6 +247,10 @@ export function resolveEChartsOption(
   const resolved = adapter.resolve(data, options, ctx);
   const animated = applyChartAnimationOptions(resolved.option, options);
   const option = applyChartAriaOptions(animated, options.aria);
+  if (options.echarts?.backgroundColor == null) {
+    const backgroundColor = resolveBackgroundColor(options.backgroundColor);
+    if (backgroundColor !== undefined) return { ...resolved, option: { ...option, backgroundColor } };
+  }
   return option === resolved.option ? resolved : { ...resolved, option };
 }
 

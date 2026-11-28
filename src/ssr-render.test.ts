@@ -25,7 +25,7 @@ import {
   type RenderChartToSVGStringOptions,
 } from './ssr-render.js';
 import { registerAdapter } from './adapters/index.js';
-import { getCurrentTheme, switchTheme } from './themes/index.js';
+import { getCurrentTheme, registerTheme, switchTheme } from './themes/index.js';
 
 const lineData = {
   categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May'],
@@ -92,6 +92,24 @@ describe('renderChartToSVGString — output shape', () => {
 });
 
 describe('renderChartToSVGString — adapter output reaches the markup', () => {
+  it('renders the theme, shared, or native background in the SVG', () => {
+    const theme = 'svg-chart-background';
+    registerTheme({ name: theme, colors: { background: '#243648' } });
+    const size = { width: 480, height: 280 };
+    const background = (options: Parameters<typeof renderChartToSVGString>[3]) =>
+      renderChartToSVGString('line', lineData, size, options).match(/<rect width="480" height="280"[^>]*>/)?.[0];
+
+    expect(background({ theme: 'light' })).toContain('fill="none"');
+    expect(background({ theme: 'dark' })).toContain('fill="none"');
+    expect(background({ theme })).toContain('fill="#243648"');
+    expect(background({ theme, backgroundColor: 'transparent' })).toContain('fill="none"');
+    expect(background({ theme, backgroundColor: 'rgba(42, 55, 66, 0.45)' }))
+      .toContain('fill="rgb(42,55,66)" fill-opacity="0.45"');
+    expect(background({ theme, backgroundColor: 'transparent', echarts: { backgroundColor: '#334455' } }))
+      .toContain('fill="#334455"');
+    expect(background({ theme, backgroundColor: 'not a color' })).toContain('fill="#243648"');
+  });
+
   it('keeps the browser ARIA description out of headless SVG markup', () => {
     const description = 'CPU usage over the past 60 seconds';
     const svg = renderChartToSVGString('line', lineData, { width: 480, height: 280 }, {

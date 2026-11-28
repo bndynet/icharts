@@ -59,6 +59,24 @@ labeling off. Explicit `echarts.aria` settings take precedence. For SVG from
 `renderChartToSVGString()`, supply an accessible name where you embed it, for
 example using `alt` text on an `<img>`.
 
+#### Chart background
+
+`backgroundColor` sets the background for one chart, including SVG from
+`renderChartToSVGString()`. Use an ECharts-supported solid color such as
+`'#ffffff'`, `'rgba(30, 41, 59, 0.5)'`, or `'transparent'`. By default the
+chart uses its theme's `colors.background`, which is transparent in
+the built-in light and dark themes. An explicit `echarts.backgroundColor`
+takes precedence.
+
+```ts
+chart.updateOptions({ backgroundColor: 'transparent' });
+chart.updateOptions({ backgroundColor: undefined }); // restore the theme background
+
+const svg = renderChartToSVGString('line', data, { width: 640, height: 320 }, {
+  backgroundColor: '#ffffff',
+});
+```
+
 #### Option reference
 
 ```ts
@@ -79,6 +97,7 @@ example using `alt` text on an `<img>`.
 
   // Appearance
   theme?: string;                    // 'light' (default) | 'dark' | custom; pinned
+  backgroundColor?: string;          // defaults to the theme background
   /**
    * Chart title. Pass a plain string as shorthand, or a TitleOptions object
    * for full control over alignment, font size, and padding.
