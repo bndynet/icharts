@@ -74,7 +74,7 @@ export function resolveLineOptions(
       : buildGrid(options, { names: seriesNames }),
     xAxis,
     yAxis: isSpark
-      ? buildSparkYAxis(yAxisCount)
+      ? buildSparkYAxis(options, yAxisCount)
       : buildYAxis(options, yAxisCount),
     tooltip: isSpark
       ? buildSparkTooltip(options, ctx)
@@ -88,7 +88,7 @@ export function resolveLineOptions(
   applyXYInteractionOptions(eOption, options, !isSpark && (options.legend?.show ?? true));
   applyXYPerformanceDefaults(eOption, data, xAxisType, options);
 
-  const merged = mergeXYOptionOverrides(eOption, options.echarts);
+  const merged = mergeXYOptionOverrides(eOption, options);
   merged.color = colors;
   return { option: merged };
 }
@@ -196,6 +196,8 @@ function resolveLineRaceOptions(
   const colors = resolveColors(seriesNames, options);
   const series = buildLineSeries(data, options, xAxisType, false);
   for (const s of series) {
+    // Merge updates must clear the previous binding when a series returns to axis 0.
+    s.yAxisIndex ??= 0;
     // Keep points matched by their X coordinate when a rolling window drops
     // old observations and shifts the array indices of the remaining points.
     if (s.type === 'line') {
@@ -243,7 +245,7 @@ function resolveLineRaceOptions(
   applyXYInteractionOptions(eOption, options, options.legend?.show ?? true);
   applyXYPerformanceDefaults(eOption, data, xAxisType, options);
 
-  const merged = mergeXYOptionOverrides(eOption, options.echarts);
+  const merged = mergeXYOptionOverrides(eOption, options);
   merged.color = colors;
   return { option: merged, notMerge: false };
 }
@@ -277,7 +279,7 @@ export function resolveAreaOptions(
       : buildGrid(options, { names: seriesNames }),
     xAxis,
     yAxis: isSpark
-      ? buildSparkYAxis(yAxisCount)
+      ? buildSparkYAxis(options, yAxisCount)
       : buildYAxis(options, yAxisCount),
     tooltip: isSpark
       ? buildSparkTooltip(options, ctx)
@@ -290,7 +292,7 @@ export function resolveAreaOptions(
 
   applyXYInteractionOptions(eOption, options, !isSpark && (options.legend?.show ?? true));
 
-  const merged = mergeXYOptionOverrides(eOption, options.echarts);
+  const merged = mergeXYOptionOverrides(eOption, options);
   merged.color = colors;
 
   // Spark area fill is a per-series gradient derived from each series color;

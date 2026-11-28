@@ -20,6 +20,27 @@ const data = {
 };
 
 describe('race option updates', () => {
+  it('moves a race series back to the primary axis when its secondary axis is removed', () => {
+    const chart = createChart({} as HTMLElement, 'line', data, {
+      variant: 'race',
+      yAxis: [{ name: 'Primary' }, { name: 'Secondary', max: 20 }],
+      series: { Count: { yAxisIndex: 1 } },
+    });
+    try {
+      const ec = chart.getEChartsInstance();
+      expect(ec.getOption().yAxis).toMatchObject([{ name: 'Primary' }, { name: 'Secondary', max: 20 }]);
+      expect(ec.getOption().series).toMatchObject([{ yAxisIndex: 1 }]);
+
+      const setOption = vi.spyOn(ec, 'setOption');
+      chart.updateOptions({ yAxis: { name: 'Primary', max: 12 }, series: undefined });
+      expect(ec.getOption().yAxis).toMatchObject([{ name: 'Primary', max: 12 }]);
+      expect(ec.getOption().series).toMatchObject([{ yAxisIndex: 0 }]);
+      expect(setOption.mock.lastCall?.[1]).toEqual({ notMerge: false, replaceMerge: ['grid', 'yAxis'] });
+    } finally {
+      chart.dispose();
+    }
+  });
+
   it('restores the theme background without replacing a live series', () => {
     const theme = 'race-background';
     registerTheme({ name: theme, colors: { background: '#182432' } });

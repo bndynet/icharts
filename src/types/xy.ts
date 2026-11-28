@@ -139,7 +139,8 @@ export function isXYData(data: ChartData): data is XYData {
 export interface XYChartOptions extends ChartOptions {
   stacked?: boolean;
   xAxis?: AxisOptions;
-  yAxis?: AxisOptions;
+  /** One axis configuration, or configurations indexed by `series.*.yAxisIndex`. */
+  yAxis?: AxisOptions | AxisOptions[];
   /** Per-series overrides keyed by series name (or `'*'` for all). */
   series?: Record<string, SeriesOptions>;
 

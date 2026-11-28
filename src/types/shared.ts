@@ -224,6 +224,8 @@ export interface AxisOptions {
    */
   show?: boolean;
   name?: string;
+  /** Text appended to value-axis tick labels after formatting. Include any leading space. */
+  unit?: string;
   /**
    * Rotation angle (degrees) applied to every tick label on this axis.
    *

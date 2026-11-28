@@ -12,6 +12,7 @@ import {
   buildXAxis,
   buildYAxis,
   buildSparkYAxis,
+  getYAxisOptions,
   buildTooltip,
   buildSparkTooltip,
   buildEmphasisBlur,
@@ -84,7 +85,7 @@ export function resolveBarOptions(
     };
     applyAxisLabel(
       categoryAxis,
-      options.yAxis ?? {},
+      getYAxisOptions(options),
       false,
       horizontalCategories,
       'yaxis_horizontal',
@@ -96,7 +97,7 @@ export function resolveBarOptions(
     if (isSpark) xAxis[0].show = false;
     eOption.xAxis = xAxis;
     const yAxisCount = getYAxisCount(data, options);
-    eOption.yAxis = isSpark ? buildSparkYAxis(yAxisCount) : buildYAxis(options, yAxisCount);
+    eOption.yAxis = isSpark ? buildSparkYAxis(options, yAxisCount) : buildYAxis(options, yAxisCount);
   }
 
   const series = buildBarSeries(
@@ -114,7 +115,7 @@ export function resolveBarOptions(
   // explicit continuous x-axis path only.
   applyXYPerformanceDefaults(eOption, data, isHorizontal ? 'category' : xAxisType, options);
 
-  const merged = mergeXYOptionOverrides(eOption, options.echarts);
+  const merged = mergeXYOptionOverrides(eOption, options);
   // Palette source switches based on colorByCategory: when enabled, derive
   // colors from category names (so ECharts colorBy:'data' picks per-bar
   // colors); otherwise use series names (one color per series).
@@ -159,7 +160,7 @@ function resolveBarRaceOptions(
   const frameDuration = resolveRaceFrameDuration(configuredFrameDuration, ctx);
   const showValueLabel = race.showValueLabel ?? true;
   const xAxisShow = options.xAxis?.show;
-  const yAxisShow = options.yAxis?.show;
+  const yAxis = getYAxisOptions(options);
   const firstSeries = data.series[0] ?? { name: '', data: [] };
   const seriesName = firstSeries.name;
 
@@ -233,7 +234,7 @@ function resolveBarRaceOptions(
     // ECharts uses this axis model for the bars' rank movement.
     animationDuration: options.echarts?.animationDuration ?? initialDuration ?? 300,
     animationDurationUpdate: options.echarts?.animationDurationUpdate ?? configuredFrameDuration ?? 300,
-    ...(yAxisShow !== undefined ? { show: yAxisShow } : {}),
+    ...(yAxis.show !== undefined ? { show: yAxis.show } : {}),
     // `max` controls how many bars fit in the viewport. ECharts wants the
     // last *visible* index, so topN=10 → max=9. Omit when unset to show all.
     ...(race.topN !== undefined ? { max: race.topN - 1 } : {}),
@@ -244,7 +245,7 @@ function resolveBarRaceOptions(
   // each racer label with a flag / avatar / status icon.
   applyAxisLabel(
     yAxisLiteral,
-    options.yAxis ?? {},
+    yAxis,
     false,
     data.categories,
     'yaxis_race',
@@ -276,7 +277,7 @@ function resolveBarRaceOptions(
     !enableColorByCategory && (options.legend?.show ?? true),
   );
 
-  const merged = mergeXYOptionOverrides(eOption, options.echarts);
+  const merged = mergeXYOptionOverrides(eOption, options);
   merged.color = enableColorByCategory
     ? resolveColors(data.categories.map(String), options)
     : resolveColors([seriesName], options);

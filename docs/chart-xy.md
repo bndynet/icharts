@@ -75,26 +75,38 @@ missing observation with `-` when ECharts includes it in the hover result.
 
 ### Dual Y axes
 
-Line, area, and default vertical bar charts share an X axis and create a right
-Y axis when a series sets `yAxisIndex: 1`. Other series use the left axis
-(`0`) by default. The top-level `yAxis` options apply to the left axis.
-With `stacked: true`, each Y axis stacks its own series independently.
-
-Line, area, and bar sparklines keep the separate value scales and hide both
-axes. Horizontal bars share one category Y axis, so a `series.yAxisIndex`
-carried over from a vertical chart has no effect on axis or stack assignment.
+Line, area, and default vertical bar charts share an X axis. Pass a `yAxis`
+array to configure each Y axis independently. Series use axis `0` (left) by
+default. Set `series.<name>.yAxisIndex` to `1` to use the right axis. A single
+`yAxis` object still configures axis `0`, and a series can still select axis
+`1` with default settings when no second configuration was supplied.
 
 ```ts
 createChart(el, 'bar', data, {
+  yAxis: [
+    { name: 'Revenue', min: 0, max: 2000, unit: ' USD' },
+    {
+      name: 'Growth rate', min: 0, max: 20, unit: '%',
+      formatLabel: (value) => Number(value).toFixed(1),
+    },
+  ],
   series: { Growth: { yAxisIndex: 1 } },
 });
 ```
 
-Numeric Y axes in the same grid align their tick positions by default and keep
-their own units and ranges. To customize the right axis, pass both axis
-definitions in `echarts.yAxis`, which replaces the generated array. Tick
-alignment also defaults on for these axes. Set `alignTicks: false` or an
-explicit `interval` on the right axis to use its own tick spacing.
+Each axis can define its own `name`, `min`, `max`, `includeZero`, `formatLabel`,
+and other `AxisOptions`. On value axes, `unit` is appended to the tick label
+after formatting. Include a leading space in the unit when needed. Units
+affect the displayed labels. With `stacked: true`, each axis stacks its
+series independently.
+
+Numeric Y axes in the same grid align ticks by default. For native axis
+options such as `alignTicks: false` or an explicit `interval`, use
+`echarts.yAxis` to replace the generated axes.
+
+Line race also supports separate Y axes. Sparklines use the configured
+value ranges and keep their axes hidden. Horizontal bars and bar races
+use one category Y axis and read the first item when given an array.
 
 ## Options
 
@@ -108,6 +120,7 @@ explicit `interval` on the right axis to use its own tick spacing.
     type?: 'category' | 'time' | 'value';
     includeZero?: boolean;          // include 0 in automatic value-axis range
     name?: string;
+    unit?: string;                     // suffix for value-axis tick labels
     dateFormat?: string;              // e.g. 'MM/DD', 'YYYY-MM-DD'
     cursorFormat?: string;            // axis-pointer label; falls back to dateFormat
     formatLabel?: (value: string | number, index: number) => string | RichTextSpec;
@@ -116,16 +129,7 @@ explicit `interval` on the right axis to use its own tick spacing.
     min?: number | string;            // pin lower bound (value/time axes; also 'dataMin')
     max?: number | string;            // pin upper bound (value/time axes; also 'dataMax')
   };
-  yAxis?: {
-    type?: 'category' | 'time' | 'value';
-    includeZero?: boolean;
-    name?: string;
-    formatLabel?: (value: string | number, index: number) => string | RichTextSpec;
-    rotate?: number;                  // tick-label rotation in degrees
-    labelInterval?: number | 'auto';  // label density: 0 = all, N = every N+1, 'auto' = hide overlap
-    min?: number | string;
-    max?: number | string;
-  };
+  yAxis?: AxisOptions | AxisOptions[];
 
   // Per-series overrides (keyed by series name, '*' applies to all)
   series?: Record<string, {
@@ -196,7 +200,7 @@ just rendering cost. Progressive rendering is passed to ECharts as-is; its
 effectiveness depends on the ECharts series type and renderer. The library does
 not perform sampling or downsampling automatically.
 
-> **Axis tick rich-text** — `xAxis.formatLabel` / `yAxis.formatLabel` accept
+> **Axis tick rich-text** — `formatLabel` on X and Y axes accepts
 > the same `string | RichTextSpec` return as `legend.formatLabel`. Use
 > `RichTextSpec` to inject icons, images, or styled segments next to tick
 > labels (flag icons after country names, status pills, multi-style values).

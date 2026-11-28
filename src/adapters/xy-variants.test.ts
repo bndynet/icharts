@@ -73,15 +73,60 @@ describe('XY variant options in ECharts', () => {
     });
   });
 
+  it.each(['line', 'area', 'bar'] as const)('renders independently configured Y axes for %s', (type) => {
+    withChart(type, data, {
+      yAxis: [
+        { name: 'Revenue axis', min: 0, max: 400, unit: ' USD' },
+        { name: 'Growth axis', min: 0, max: 20, unit: '%', formatLabel: (value) => Number(value).toFixed(1) },
+      ],
+      series: dualAxisSeries,
+    }, (chart) => {
+      const option = chart.getOption();
+      expect(option.yAxis).toMatchObject([{ min: 0, max: 400 }, { min: 0, max: 20, alignTicks: true }]);
+      expect(option.series).toMatchObject([{ name: 'Revenue' }, { name: 'Growth', yAxisIndex: 1 }]);
+
+      const svg = chart.renderToSVGString();
+      expect(svg).toMatch(/>\d+ USD<\/text>/);
+      expect(svg).toMatch(/>\d+\.0%<\/text>/);
+      const nameX = (name: string) => Number(svg.split('\n').find((line) => line.endsWith(`>${name}</text>`))
+        ?.match(/matrix\([^)]*,([-\d.]+),[-\d.]+\)/)?.[1]);
+      expect(nameX('Revenue axis')).toBeGreaterThan(10);
+      expect(nameX('Revenue axis')).toBeLessThan(320);
+      expect(nameX('Growth axis')).toBeGreaterThan(320);
+      expect(nameX('Growth axis')).toBeLessThan(630);
+    });
+  });
+
+  it('builds declared axes even before a series selects the second one', () => {
+    withChart('line', data, { yAxis: [{ name: 'Primary' }, { name: 'Secondary' }] }, (chart) => {
+      expect(chart.getOption().yAxis).toMatchObject([{ name: 'Primary' }, { name: 'Secondary' }]);
+    });
+  });
+
   it.each(['line', 'area', 'bar'] as const)('uses hidden axes and honors disabled tooltips for %s sparklines', (type) => {
-    withChart(type, data, { variant: 'spark', series: dualAxisSeries, tooltip: { enabled: false } }, (chart) => {
+    withChart(type, data, {
+      variant: 'spark', series: dualAxisSeries, yAxis: [{}, { min: 0, max: 10 }], tooltip: { enabled: false },
+    }, (chart) => {
       const option = chart.getOption();
       expect(option.xAxis).toMatchObject([{ show: false }]);
-      expect(option.yAxis).toMatchObject([{ type: 'value', show: false }, { type: 'value', show: false }]);
+      expect(option.yAxis).toMatchObject([
+        { type: 'value', show: false },
+        { type: 'value', show: false, min: 0, max: 10 },
+      ]);
       expect(option.series).toMatchObject([{ name: 'Revenue' }, { name: 'Growth', yAxisIndex: 1 }]);
       expect(option.tooltip).toMatchObject([{ show: false }]);
       const pixel = chart.convertToPixel({ seriesIndex: 1 }, [0, 5]);
       expect(Array.isArray(pixel) && pixel.length === 2 && pixel.every(Number.isFinite)).toBe(true);
+    });
+  });
+
+  it.each(['horizontal', 'race'] as const)('reads the first Y-axis entry for a %s bar', (variant) => {
+    withChart('bar', data, {
+      variant,
+      yAxis: [{ formatLabel: (value) => `Period ${value}` }, { formatLabel: () => 'Secondary' }],
+    }, (chart) => {
+      expect(chart.getOption().yAxis).toMatchObject([{ type: 'category' }]);
+      expect(chart.renderToSVGString()).toContain('Period Fiscal-Q1');
     });
   });
 

@@ -69,64 +69,35 @@ export function buildXAxis(
   return [axis];
 }
 
-/**
- * Build the y-axis (or axes when `count > 1` for dual-axis charts).
- *
- * When `categoryValues` is supplied the **first** axis becomes a category
- * axis with `data: categoryValues` — used by horizontal-bar / bar-race for
- * the racer / category labels on the left edge. Without it the axes default
- * to `type: 'value'`. Per-axis `min` / `max` / `name` / `formatLabel` /
- * `show` are sourced from `options.yAxis` and applied to the first axis only.
- */
+/** A single options object configures axis 0. Array entries match axis indexes. */
+export function getYAxisOptions(options: XYChartOptions, index = 0): AxisOptions {
+  const { yAxis } = options;
+  return (Array.isArray(yAxis) ? yAxis[index] : index === 0 ? yAxis : undefined) ?? {};
+}
+
+/** Build `count` Y axes, defaulting to value axes. */
 export function buildYAxis(
   options: XYChartOptions,
   count = 1,
   categoryValues?: ReadonlyArray<string | number>,
 ): Record<string, unknown>[] {
-  const userAxis: AxisOptions = options.yAxis ?? {};
   const axes: Record<string, unknown>[] = [];
-  const isCategory = categoryValues !== undefined;
 
   for (let i = 0; i < count; i++) {
-    const axisType: AxisType =
-      isCategory && i === 0
-        ? 'category'
-        : i === 0 && userAxis.type
-          ? userAxis.type
-          : 'value';
+    const userAxis = getYAxisOptions(options, i);
+    const categories = i === 0 ? categoryValues : undefined;
+    const axisType = categories === undefined ? userAxis.type ?? 'value' : 'category';
     const axis: Record<string, unknown> = {
       type: axisType,
       splitArea: { show: false },
       nameLocation: 'center',
       nameGap: 60,
     };
-    if (i === 0 && isCategory) {
-      axis.data = categoryValues;
-    }
-    if (i === 0) {
-      const scale = resolveAxisScale(axisType, userAxis);
-      if (scale !== undefined) axis.scale = scale;
-    }
-    if (i === 0 && userAxis.show !== undefined) {
-      axis.show = userAxis.show;
-    }
-
-    if (i === 0 && axisType !== 'category' && isAxisBound(userAxis.min)) axis.min = userAxis.min;
-    if (i === 0 && axisType !== 'category' && isAxisBound(userAxis.max)) axis.max = userAxis.max;
-
-    if (i === 0 && userAxis.name) {
-      axis.name = userAxis.name;
-    }
-
-    if (i === 0) {
-      applyAxisLabel(
-        axis,
-        userAxis,
-        axisType === 'time',
-        axisType === 'category' ? categoryValues : undefined,
-        'yaxis',
-      );
-    }
+    if (categories !== undefined) axis.data = categories;
+    if (userAxis.show !== undefined) axis.show = userAxis.show;
+    if (userAxis.name) axis.name = userAxis.name;
+    applyYAxisRange(axis, axisType, userAxis);
+    applyAxisLabel(axis, userAxis, axisType === 'time', categories, 'yaxis');
 
     axes.push(axis);
   }
@@ -134,9 +105,21 @@ export function buildYAxis(
   return axes;
 }
 
-/** Build hidden value axes for the indexes selected by spark series. */
-export function buildSparkYAxis(count: number): Record<string, unknown>[] {
-  return Array.from({ length: count }, () => ({ type: 'value', show: false }));
+/** Sparklines honor each value range and keep their axes hidden. */
+export function buildSparkYAxis(options: XYChartOptions, count: number): Record<string, unknown>[] {
+  return Array.from({ length: count }, (_, index) => {
+    const axis: Record<string, unknown> = { type: 'value', show: false };
+    applyYAxisRange(axis, 'value', getYAxisOptions(options, index));
+    return axis;
+  });
+}
+
+function applyYAxisRange(axis: Record<string, unknown>, axisType: AxisType, options: AxisOptions): void {
+  if (axisType === 'category') return;
+  const scale = resolveAxisScale(axisType, options);
+  if (scale !== undefined) axis.scale = scale;
+  if (isAxisBound(options.min)) axis.min = options.min;
+  if (isAxisBound(options.max)) axis.max = options.max;
 }
 
 function isOptionObject(value: unknown): value is Record<string, unknown> {
@@ -151,12 +134,20 @@ function getAxisGridIndex(axis: Record<string, unknown>, grids: readonly unknown
   );
 }
 
-/** Apply tick alignment to the effective Y axes, including raw ECharts overrides. */
+/** Keep typed axis names in bounds and align ticks on the effective Y axes. */
 export function mergeXYOptionOverrides(
   option: Record<string, unknown>,
-  overrides: XYChartOptions['echarts'],
+  options: XYChartOptions,
 ): Record<string, unknown> {
-  const merged = deepMerge(option, overrides);
+  const { yAxis, grid } = option;
+  // Legacy containLabel reserves tick labels only. For the typed axis array,
+  // use ECharts 6 outer bounds to fit both ticks and names inside the grid area.
+  const hasNamedAxes = Array.isArray(options.yAxis) && Array.isArray(yAxis) &&
+    yAxis.some((axis: unknown) => isOptionObject(axis) && axis.show !== false && axis.name);
+  const withAxisBounds = hasNamedAxes && isOptionObject(grid) && grid.containLabel === true
+    ? { ...option, grid: { ...grid, containLabel: false, outerBoundsMode: 'same' } }
+    : option;
+  const merged = deepMerge(withAxisBounds, options.echarts);
   const axes = merged.yAxis;
   if (!Array.isArray(axes) || axes.length < 2) return merged;
 
@@ -217,6 +208,7 @@ export function applyAxisLabel(
   keyPrefix: string,
 ): void {
   const existing = (axis.axisLabel as Record<string, unknown> | undefined) ?? {};
+  const unit = axis.type === 'value' && typeof userAxis.unit === 'string' ? userAxis.unit : '';
 
   // Collect the formatter config that the formatLabel / dateFormat branches
   // produce, so structural label knobs (rotate) can be merged in one place at
@@ -251,7 +243,7 @@ export function applyAxisLabel(
     } else {
       formatterConfig = {
         formatter: (value: string | number, idx: number): string =>
-          safeFormatAxisLabel(fn, value, idx, `${keyPrefix}_v`).plainText,
+          safeFormatAxisLabel(fn, value, idx, `${keyPrefix}_v`).plainText + unit,
       };
     }
   } else if (isTimeAxis && userAxis.dateFormat) {
@@ -260,6 +252,8 @@ export function applyAxisLabel(
       formatter: (value: number): string =>
         formatDateByPattern(new Date(value), fmt),
     };
+  } else if (unit) {
+    formatterConfig = { formatter: `{value}${unit}` };
   }
 
   // Structural label knobs (rotate / labelInterval; future hideOverlap

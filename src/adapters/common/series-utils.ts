@@ -13,7 +13,7 @@ export function getYAxisStackId(yAxisIndex = 0): string {
 }
 
 export function getYAxisCount(data: XYData, options: XYChartOptions): number {
-  let count = 1;
+  let count = Array.isArray(options.yAxis) ? Math.max(1, options.yAxis.length) : 1;
   if (options.series) {
     for (const s of data.series) {
       const so = getSeriesOpts(s.name, options);
