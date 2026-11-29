@@ -31,7 +31,5 @@ jobs:
     with:
       publish-enabled: ${{ github.event_name == 'release' || inputs.publish_enabled }} 
       publish-version: ${{ inputs['publish-version'] }}
-      publish-auth-method: 'token'                                # default: token (or oidc)                         
+      publish-auth-method: 'oidc'
       deploy-folder: 'site/site-dist'
-    secrets:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}                          # when publish-enabled=true and publish-auth-method=token
