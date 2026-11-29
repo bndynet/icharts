@@ -234,7 +234,7 @@ Both reserve helpers return the same `EdgeReserves` shape so adapters that need 
 5. **Compute `showLegend` once, forward it twice.** The adapter picks a chart-appropriate default (e.g. radar: `options.legend?.show ?? names.length > 1`) and passes the same value to both `buildLegend` and `getLegendReserve`. Don't let them disagree. Title has no equivalent flag — visibility is unambiguous from `options.title`.
 6. **Theme owns the text color (two-sided contract).** Title, legend, and any text the adapter renders on the chart canvas — data labels, node labels, axis names, gauge inner text — draw their color from `colors.textPrimary` (or `colors.textSecondary` for descriptive/secondary text) via `src/themes/echarts-theme.ts`. The contract has two sides; skipping either silently breaks dark-theme rendering for that chart and **won't fail any existing test**:
 
- 1. **Adapter side**: NEVER set `color` on `series.label` / `endLabel` / `edgeLabel` / `axisName` / gauge `title|detail` / `markPoint.label` / etc. Emit only structural fields (`show`, `position`, `valueAnimation`, `formatter`, `fontSize`, …).
+ 1. **Adapter side**: NEVER set `color` on `series.label` / `endLabel` / `edgeLabel` / `axisName` / gauge `title|detail` / `markPoint.label` / `markLine.label` / etc. Emit only structural fields (`show`, `position`, `valueAnimation`, `formatter`, `fontSize`, …).
  2. **Theme side**: every series type whose adapter emits canvas-rendered text MUST have a `<seriesType>.<field>.color` entry in `src/themes/echarts-theme.ts`, with a regression test in `src/themes/echarts-theme.test.ts` asserting it follows the chosen token alongside the existing surfaces.
 
  Current themed surfaces:
@@ -244,7 +244,7 @@ Both reserve helpers return the same `EdgeReserves` shape so adapters that need 
  - `pie.label.color` → `textPrimary`
  - `pie.itemStyle.borderColor` → `itemDivider` (fallback: `surface`) — 1 px stroke between adjacent pie slices; dedicated knob so themes whose card background differs from their tooltip surface (e.g. `dash-scifi`'s glassmorphism) can drive each independently
  - `gauge.title.color` → `textSecondary` (descriptive label, e.g. "CPU"), `gauge.detail.color` → `textPrimary` (the value), `gauge.axisLabel.color` → `textSecondary`
- - `markPoint.label.color` → `textPrimary`
+ - `markPoint.label.color`, `markLine.label.color` → `textPrimary`
  - `radar.axisName.color` → `textPrimary` (indicator labels)
  - `graph.label.color`, `graph.edgeLabel.color` → `textPrimary` (network node + link labels)
  - `sankey.label.color` → `textPrimary` (sankey node labels)

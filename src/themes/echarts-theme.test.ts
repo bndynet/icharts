@@ -58,6 +58,11 @@ describe('buildEChartsTheme — data-label colors are themed', () => {
     expect(theme.line.endLabel.color).toBe(COLORS.textPrimary);
   });
 
+  it('uses textPrimary for mark-line labels and leaves stroke styling to ECharts', () => {
+    const theme = buildEChartsTheme(COLORS, PALETTE);
+    expect(theme.markLine).toEqual({ label: { color: COLORS.textPrimary } });
+  });
+
   it('pie.label.color still follows textPrimary (regression — pre-existing behavior)', () => {
     const theme = buildEChartsTheme(COLORS, PALETTE);
     expect(theme.pie.label.color).toBe(COLORS.textPrimary);
@@ -273,6 +278,7 @@ describe('buildEChartsTheme — data-label colors are themed', () => {
     expect(a.bar.label.color).toBe('#aaaaaa');
     expect(a.line.label.color).toBe('#aaaaaa');
     expect(a.line.endLabel.color).toBe('#aaaaaa');
+    expect(a.markLine.label.color).toBe('#aaaaaa');
     expect(a.visualMap.textStyle.color).toBe('#aaaaaa');
     expect(a.map.label.color).toBe('#aaaaaa');
     expect(a.map.itemStyle.areaColor).toBe(COLORS.surface);
@@ -293,6 +299,7 @@ describe('buildEChartsTheme — data-label colors are themed', () => {
     expect(b.bar.label.color).toBe('#bbbbbb');
     expect(b.line.label.color).toBe('#bbbbbb');
     expect(b.line.endLabel.color).toBe('#bbbbbb');
+    expect(b.markLine.label.color).toBe('#bbbbbb');
     expect(b.visualMap.textStyle.color).toBe('#bbbbbb');
     expect(b.map.label.color).toBe('#bbbbbb');
     expect(b.map.itemStyle.areaColor).toBe(COLORS.surface);

@@ -94,13 +94,22 @@
       </template>
     </DemoCard>
 
-    <DemoCard ref="markCard" title="Line with Mark Lines" tag="markLines / markPoints">
+    <DemoCard ref="markCard" title="Thresholds and Event Markers" tag="markLines">
       <template #code>
-        <pre v-pre class="code-block">createChart(el, 'line', data, {
+        <pre v-pre class="code-block">createChart(el, 'line', telemetryData, {
+  xAxis: { type: 'time', dateFormat: 'HH:mm' },
+  yAxis: [
+    { name: 'CPU', unit: '%', min: 0, max: 100 },
+    { name: 'Latency', unit: ' ms', min: 0, max: 250 },
+  ],
   series: {
-    '*': {
-      markLines: ['average'],
+    CPU: {
+      markLines: ['average', { xAxis: '2026-12-11T01:10:00Z', name: 'Deploy' }],
       markPoints: ['max', 'min'],
+    },
+    Latency: {
+      yAxisIndex: 1,
+      markLines: [{ yAxis: 120.125, name: 'Latency threshold' }],
     },
   },
 });</pre>
@@ -170,6 +179,15 @@ const timeTsCard = ref<CardRef>();
 const weekData = {
   categories: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
   series: [{ name: 'Visits', data: [820, 932, 901, 934, 1290, 1330, 1520] }],
+};
+
+const telemetryStart = Date.UTC(2026, 11, 11, 1);
+const telemetryData = {
+  categories: Array.from({ length: 5 }, (_, i) => telemetryStart + i * 5 * 60_000),
+  series: [
+    { name: 'CPU', data: [53, 59, 76, 71, 61] },
+    { name: 'Latency', data: [81, 88, 144, 127, 105] },
+  ],
 };
 
 const trafficData = {
@@ -325,9 +343,22 @@ onMounted(() => {
     stacked: true,
     title: 'Traffic Sources',
   });
-  createChart(markCard.value!.chartEl!, 'line', xyData, {
-    title: 'With Mark Lines',
-    series: { '*': { markLines: ['average'], markPoints: ['max', 'min'] } },
+  createChart(markCard.value!.chartEl!, 'line', telemetryData, {
+    xAxis: { type: 'time', dateFormat: 'HH:mm' },
+    yAxis: [
+      { name: 'CPU', unit: '%', min: 0, max: 100 },
+      { name: 'Latency', unit: ' ms', min: 0, max: 250 },
+    ],
+    series: {
+      CPU: {
+        markLines: ['average', { xAxis: '2026-12-11T01:10:00Z', name: 'Deploy' }],
+        markPoints: ['max', 'min'],
+      },
+      Latency: {
+        yAxisIndex: 1,
+        markLines: [{ yAxis: 120.125, name: 'Latency threshold' }],
+      },
+    },
   });
   createChart(sparkCard.value!.chartEl!, 'line', sparkData, { variant: 'spark' });
   createChart(sparkAreaCard.value!.chartEl!, 'area', sparkData, {

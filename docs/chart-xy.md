@@ -108,6 +108,52 @@ Line race also supports separate Y axes. Sparklines use the configured
 value ranges and keep their axes hidden. Horizontal bars and bar races
 use one category Y axis and read the first item when given an array.
 
+### Thresholds and event markers
+
+Use `series.<name>.markLines` on line, area, and ordinary bar charts. Mix
+`'average'`, `'min'`, and `'max'` with objects containing one of `xAxis` or
+`yAxis`. Fixed lines span the plot at the specified coordinate, preserve
+decimal precision, and display `name` when supplied.
+
+```ts
+const chart = createChart(el, 'line', telemetryData, {
+  variant: 'race',
+  xAxis: { type: 'time' },
+  yAxis: [{ name: 'CPU', unit: '%' }, { name: 'Latency', unit: ' ms' }],
+  series: {
+    CPU: {
+      markLines: ['average', { xAxis: '2026-12-11T09:00:00+08:00', name: 'Deploy' }],
+    },
+    Latency: {
+      yAxisIndex: 1,
+      markLines: [{ yAxis: 80.125, name: 'Latency threshold' }],
+    },
+  },
+});
+```
+
+Use a finite number on a value axis, a date string or timestamp using the
+[time axis conventions](#time-axis), and a configured category label or
+zero-based index on a category axis. A fixed Y line follows its series'
+`yAxisIndex`. Use `xAxis` for a numeric threshold on a horizontal bar chart.
+Lines outside the current visible range are hidden.
+
+To clear a line during streaming, pass an empty `markLines` array or omit
+the setting when replacing the series options. Use an empty array to override
+lines inherited from `'*'`. Series options are replaced as a group, so
+include the per-series options you still need.
+
+```ts
+chart.appendData(nextBatch, {
+  options: {
+    series: {
+      CPU: { markLines: ['average'] },
+      Latency: { yAxisIndex: 1, markLines: [] },
+    },
+  },
+});
+```
+
 ## Options
 
 ### `XYChartOptions` (shared by line / bar / area, extends `ChartOptions`)
@@ -144,7 +190,7 @@ use one category Y axis and read the first item when given an array.
     progressiveThreshold?: number;  // enable progressive above this size
     progressiveChunkMode?: 'mod';
     yAxisIndex?: number;              // dual-axis: 0 (left) or 1 (right)
-    markLines?: ('average' | 'max' | 'min')[];
+    markLines?: SeriesMarkLine[];     // statistic or a fixed X/Y coordinate
     markPoints?: ('max' | 'min')[];
   }>;
   dataZoom?: boolean | DataZoomOptions | DataZoomOptions[];

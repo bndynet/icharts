@@ -308,6 +308,11 @@ export interface AxisOptions {
   max?: number | string;
 }
 
+/** A series statistic or a fixed position on one Cartesian axis. */
+export type SeriesMarkLine = 'average' | 'min' | 'max'
+  | { xAxis: number | string; yAxis?: never; name?: string }
+  | { yAxis: number | string; xAxis?: never; name?: string };
+
 export interface SeriesOptions {
   type?: 'line' | 'bar';
   smooth?: boolean | number;
@@ -323,7 +328,7 @@ export interface SeriesOptions {
   /** ECharts progressive chunking mode. */
   progressiveChunkMode?: 'mod';
   yAxisIndex?: number;
-  markLines?: ('average' | 'max' | 'min')[];
+  markLines?: SeriesMarkLine[];
   markPoints?: ('max' | 'min')[];
 }
 

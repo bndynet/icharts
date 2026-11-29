@@ -156,6 +156,7 @@ export {
   type WordCloudChartOptions,
   // Shared option building blocks
   type SeriesOptions,
+  type SeriesMarkLine,
   type LegendOptions,
   type RichTextInput,
   type RichTextSpec,

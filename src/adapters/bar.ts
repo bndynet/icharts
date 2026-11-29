@@ -116,6 +116,7 @@ export function resolveBarOptions(
   applyXYPerformanceDefaults(eOption, data, isHorizontal ? 'category' : xAxisType, options);
 
   const merged = mergeXYOptionOverrides(eOption, options);
+  applyMarkLines(merged, options);
   // Palette source switches based on colorByCategory: when enabled, derive
   // colors from category names (so ECharts colorBy:'data' picks per-bar
   // colors); otherwise use series names (one color per series).
@@ -358,7 +359,6 @@ function buildBarSeries(
       };
     }
 
-    applyMarkLines(series, so);
     applyMarkPoints(series, so);
 
     applyBarOptionsSizing(series, options);

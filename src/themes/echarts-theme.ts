@@ -50,7 +50,7 @@ function paletteLabelHalo(colors: ChartThemeColors) {
  *                  registered before this token existed keep their
  *                  previous behaviour
  *  textPrimary   → chart title, legend, pie labels, gauge detail (value),
- *                  radar indicator names (axisName), markPoint labels,
+ *                  radar indicator names (axisName), markPoint and markLine labels,
  *                  bar/line value labels (incl. race value labels and
  *                  line-race endLabels), graph/sankey/chord/tree node
  *                  + link labels, and custom-series labels (used by
@@ -206,6 +206,10 @@ export function buildEChartsTheme(
     },
 
     markPoint: {
+      label: { color: colors.textPrimary },
+    },
+
+    markLine: {
       label: { color: colors.textPrimary },
     },
 

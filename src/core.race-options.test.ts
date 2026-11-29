@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createChart } from './api.js';
-import { registerTheme } from './themes/index.js';
+import { getThemeColors, registerTheme } from './themes/index.js';
 
 // Exercise the browser entry's update logic against real ECharts without a
 // canvas by using an SVG instance. This also exposes ECharts' merged option.
@@ -20,6 +20,68 @@ const data = {
 };
 
 describe('race option updates', () => {
+  it('themes fixed and statistical mark labels while preserving the line color and explicit label overrides', () => {
+    const readings = [7, 9, 9];
+    const chart = createChart({} as HTMLElement, 'line', {
+      ...data, series: [{ name: 'Count', data: readings }],
+    }, {
+      variant: 'race', animation: false, theme: 'light', colors: ['#785da3'],
+      series: { Count: { markLines: ['average', { yAxis: 8.125, name: 'Threshold label' }] } },
+    });
+    try {
+      const ec = chart.getEChartsInstance();
+      const expectMarkColors = (labelColor: string) => {
+        const svg = ec.renderToSVGString();
+        const labels = svg.match(/<text\b[^>]*>(Threshold label|8\.33)<\/text>/g) ?? [];
+        expect(labels).toHaveLength(2);
+        for (const label of labels) expect(label).toContain(`fill="${labelColor}"`);
+        expect(svg.match(/<path\b[^>]*stroke="#785da3"[^>]*stroke-dasharray=/g)).toHaveLength(2);
+      };
+
+      expectMarkColors(getThemeColors('light').textPrimary);
+      chart.setTheme('dark');
+      expectMarkColors(getThemeColors('dark').textPrimary);
+
+      chart.updateOptions({ echarts: { series: [{
+        name: 'Count', type: 'line', data: readings,
+        markLine: {
+          symbol: ['none', 'none'], label: { color: '#16775d' },
+          data: [{ type: 'average' }, { yAxis: 8.125, name: 'Threshold label', label: { formatter: '{b}' } }],
+        },
+      }] } });
+      expectMarkColors('#16775d');
+    } finally {
+      chart.dispose();
+    }
+  });
+
+  it('clears old mark lines during merged data and options updates', () => {
+    const series = { Count: { markLines: [{ yAxis: 8.125, name: 'Live threshold' }] } };
+    const chart = createChart({} as HTMLElement, 'line', data, {
+      variant: 'race', animation: false, series,
+    });
+    try {
+      const ec = chart.getEChartsInstance();
+      const setOption = vi.spyOn(ec, 'setOption');
+      const svg = () => ec.renderToSVGString();
+      expect(svg()).toContain('Live threshold');
+
+      chart.appendData({ categories: [4], series: [{ name: 'Count', data: [9] }] }, {
+        options: { series: { Count: { markLines: [] } } },
+      });
+      expect(svg()).not.toContain('Live threshold');
+      expect(setOption.mock.lastCall?.[1]).toBe(false);
+
+      chart.updateOptions({ series });
+      expect(svg()).toContain('Live threshold');
+      chart.updateOptions({ series: { Count: {} } });
+      expect(svg()).not.toContain('Live threshold');
+      expect(setOption.mock.lastCall?.[1]).toBe(false);
+    } finally {
+      chart.dispose();
+    }
+  });
+
   it('moves a race series back to the primary axis when its secondary axis is removed', () => {
     const chart = createChart({} as HTMLElement, 'line', data, {
       variant: 'race',

@@ -89,6 +89,7 @@ export function resolveLineOptions(
   applyXYPerformanceDefaults(eOption, data, xAxisType, options);
 
   const merged = mergeXYOptionOverrides(eOption, options);
+  applyMarkLines(merged, options);
   merged.color = colors;
   return { option: merged };
 }
@@ -246,6 +247,7 @@ function resolveLineRaceOptions(
   applyXYPerformanceDefaults(eOption, data, xAxisType, options);
 
   const merged = mergeXYOptionOverrides(eOption, options);
+  applyMarkLines(merged, options, true);
   merged.color = colors;
   return { option: merged, notMerge: false };
 }
@@ -293,6 +295,7 @@ export function resolveAreaOptions(
   applyXYInteractionOptions(eOption, options, !isSpark && (options.legend?.show ?? true));
 
   const merged = mergeXYOptionOverrides(eOption, options);
+  applyMarkLines(merged, options);
   merged.color = colors;
 
   // Spark area fill is a per-series gradient derived from each series color;
@@ -497,7 +500,6 @@ function buildLineSeries(
       };
     }
 
-    applyMarkLines(series, so);
     applyMarkPoints(series, so);
 
     // Each line/area series is its own legend entry → focus 'series' fades the
