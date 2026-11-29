@@ -38,6 +38,15 @@ function getFirstPointGraphic(chart: EChartsType): object | undefined {
   return model.getSeriesByIndex(0).getData().getItemGraphicEl(0);
 }
 
+function getYTicks(chart: EChartsType, index: number): number[] {
+  const model = (chart as unknown as {
+    getModel(): { getComponent(type: 'yAxis', index: number): {
+      axis: { scale: { getTicks(): { value: number }[] } };
+    } };
+  }).getModel();
+  return model.getComponent('yAxis', index).axis.scale.getTicks().map(({ value }) => value);
+}
+
 describe('XY variant options in ECharts', () => {
   it.each([
     ['start', [[0, 2], [0, 8], [10, 8]]],
@@ -145,6 +154,11 @@ describe('XY variant options in ECharts', () => {
       expect(option.yAxis).toMatchObject([{ min: 0, max: 400 }, { min: 0, max: 20, alignTicks: true }]);
       expect(option.series).toMatchObject([{ name: 'Revenue' }, { name: 'Growth', yAxisIndex: 1 }]);
 
+      const primary = getYTicks(chart, 0).map((tick) => chart.convertToPixel({ yAxisIndex: 0 }, tick));
+      const secondary = getYTicks(chart, 1).map((tick) => chart.convertToPixel({ yAxisIndex: 1 }, tick));
+      expect(primary.length).toBeGreaterThan(2);
+      expect(secondary).toEqual(primary);
+
       const svg = chart.renderToSVGString();
       expect(svg).toMatch(/>\d+ USD<\/text>/);
       expect(svg).toMatch(/>\d+\.0%<\/text>/);
@@ -155,6 +169,58 @@ describe('XY variant options in ECharts', () => {
       expect(nameX('Growth axis')).toBeGreaterThan(320);
       expect(nameX('Growth axis')).toBeLessThan(630);
     });
+  });
+
+  it.each([
+    { settings: { splitNumber: 2 }, ticks: [0, 5, 10, 12] },
+    { settings: { minInterval: 4 }, ticks: [0, 4, 8, 12] },
+    { settings: { interval: 3, minInterval: 6, splitNumber: 2 }, ticks: [0, 3, 6, 9, 12] },
+  ])('uses independent secondary Y ticks for $settings', ({ settings, ticks }) => {
+    withChart('line', data, {
+      yAxis: [{ min: 0, max: 400 }, { min: 0, max: 12, ...settings }],
+      series: dualAxisSeries,
+    }, (chart) => {
+      const axes = chart.getOption().yAxis as { alignTicks?: boolean }[];
+      expect(axes[1].alignTicks).not.toBe(true);
+      expect(getYTicks(chart, 1)).toEqual(ticks);
+    });
+  });
+
+  it('keeps label frequency separate from numeric tick spacing', () => {
+    const options: BarChartOptions = {
+      xAxis: { labelInterval: 1, interval: 2, minInterval: 1, splitNumber: 3 },
+      yAxis: { interval: 50 },
+    };
+    withChart('bar', data, options, (chart) => {
+      const option = chart.getOption();
+      expect(option.xAxis).toMatchObject([{ type: 'category', axisLabel: { interval: 1 } }]);
+      for (const field of ['interval', 'minInterval', 'splitNumber']) {
+        expect((option.xAxis as object[])[0]).not.toHaveProperty(field);
+      }
+      expect(option.yAxis).toMatchObject([{ type: 'value', interval: 50 }]);
+    });
+  });
+
+  it('uses automatic spacing controls on time axes', () => {
+    const timed = { ...data, categories: ['2026-12-09T00:00:00Z', '2026-12-09T00:05:00Z'] };
+    const options: LineChartOptions = {
+      xAxis: { splitNumber: 3, minInterval: 60_000, interval: 10, splitLine: true },
+    };
+    const { option } = resolveEChartsOption('line', timed, options);
+    expect(option.xAxis).toMatchObject([
+      { type: 'time', splitNumber: 3, minInterval: 60_000, splitLine: { show: true } },
+    ]);
+    expect((option.xAxis as object[])[0]).not.toHaveProperty('interval');
+  });
+
+  it('ignores invalid numeric tick controls', () => {
+    const options: LineChartOptions = {
+      yAxis: { splitNumber: 2.5, minInterval: -1, interval: Infinity },
+    };
+    const { option } = resolveEChartsOption('line', data, options);
+    for (const field of ['interval', 'minInterval', 'splitNumber']) {
+      expect((option.yAxis as object[])[0]).not.toHaveProperty(field);
+    }
   });
 
   it('builds declared axes even before a series selects the second one', () => {

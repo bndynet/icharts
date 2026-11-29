@@ -77,6 +77,21 @@ describe('heatmap adapter', () => {
     expect(data[5]).toEqual([2, 1, 9]);
   });
 
+  it('lets category axes reverse direction and show grid lines without changing cell coordinates', () => {
+    const option = resolveHeatmapOptions(sample, {
+      xAxis: { inverse: true, splitLine: true },
+      yAxis: { inverse: false, splitLine: true, splitNumber: 2 },
+    });
+    expect(option.xAxis).toMatchObject({
+      inverse: true, splitLine: { show: true }, data: sample.xCategories,
+    });
+    expect(option.yAxis).toMatchObject({
+      inverse: false, splitLine: { show: true }, data: sample.yCategories,
+    });
+    expect(option.yAxis).not.toHaveProperty('splitNumber');
+    expect(getSeries(option).data).toEqual(getSeries(resolveHeatmapOptions(sample, {})).data);
+  });
+
   it('accepts category labels instead of indices', () => {
     const option = resolveHeatmapOptions(
       {

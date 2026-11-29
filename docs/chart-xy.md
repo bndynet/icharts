@@ -100,13 +100,44 @@ after formatting. Include a leading space in the unit when needed. Units
 affect the displayed labels. With `stacked: true`, each axis stacks its
 series independently.
 
-Numeric Y axes in the same grid align ticks by default. For native axis
-options such as `alignTicks: false` or an explicit `interval`, use
-`echarts.yAxis` to replace the generated axes.
+Numeric Y axes in the same grid align ticks by default. An axis with an
+explicit `interval`, `minInterval`, or `splitNumber` keeps its own tick
+settings. Axes using automatic ticks can still align to the first reference
+axis. Use `echarts.yAxis` for native controls such as `alignTicks: false`.
 
 Line race also supports separate Y axes. Sparklines use the configured
 value ranges and keep their axes hidden. Horizontal bars and bar races
 use one category Y axis and read the first item when given an array.
+
+### Axis ticks and grid lines
+
+| `AxisOptions` field | Applies to | Effect |
+| --- | --- | --- |
+| `splitNumber` | Value and time | Approximate number of divisions. ECharts can adjust the count to choose readable ticks. |
+| `minInterval` | Value and time | Minimum automatic tick spacing. Use `1` for integer counts or `60_000` for a minute on a time axis. |
+| `interval` | Value | Fixed tick spacing in axis units. Takes precedence over the automatic spacing options. |
+| `labelInterval` | Category | Label frequency. `0` shows every label, `1` shows every other label, and `'auto'` adjusts for available space. |
+| `inverse` | All | Reverse the axis direction with `true`. |
+| `splitLine` | All | Show or hide grid lines from this axis. X draws vertical lines and Y draws horizontal lines. The line color follows the theme. |
+
+For dual Y axes, enable grid lines on one side when the axes use independent
+tick spacing. For example, use a fixed revenue interval on the left and
+automatic integer ticks on the right.
+
+```ts
+createChart(el, 'bar', data, {
+  yAxis: [
+    { min: 0, max: 2000, interval: 500, splitLine: true },
+    { minInterval: 1, splitNumber: 3, splitLine: false },
+  ],
+  series: { Orders: { yAxisIndex: 1 } },
+});
+```
+
+Omit `inverse` and `splitLine` to use the chart variant's defaults. Ordinary
+vertical charts show Y grid lines by default. Horizontal bars keep the first
+category at the top and show value-axis grid lines. Bar race keeps its top
+rank at the top and hides grid lines by default. Sparkline axes stay hidden.
 
 ### Thresholds and event markers
 
@@ -214,6 +245,11 @@ setting inherited from `'*'`.
     formatLabel?: (value: string | number, index: number) => string | RichTextSpec;
     rotate?: number;                  // tick-label rotation in degrees (e.g. 45 / -45)
     labelInterval?: number | 'auto';  // label density: 0 = all, N = every N+1, 'auto' = hide overlap
+    splitNumber?: number;             // approximate divisions on value and time axes
+    minInterval?: number;             // minimum automatic tick spacing (ms for time)
+    interval?: number;                // fixed tick spacing on value axes
+    inverse?: boolean;                // reverse the axis direction
+    splitLine?: boolean;              // show this axis's grid lines
     min?: number | string;            // pin lower bound (value/time axes; also 'dataMin')
     max?: number | string;            // pin upper bound (value/time axes; also 'dataMax')
   };

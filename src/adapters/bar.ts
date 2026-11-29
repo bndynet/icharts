@@ -6,6 +6,7 @@ import { getAnimationDuration } from './common/animation.js';
 import { normalizeTimeValue } from './common/date-utils.js';
 import {
   applyAxisLabel,
+  applyAxisScaleOptions,
   buildTitle,
   buildLegend,
   buildGrid,
@@ -76,6 +77,7 @@ export function resolveBarOptions(
   if (isHorizontal) {
     // Reverse ECharts' ascending Y-axis order so the first category is at the top.
     const horizontalCategories = [...data.categories].reverse();
+    const yAxis = getYAxisOptions(options);
     const categoryAxis: Record<string, unknown> = {
       type: 'category',
       data: horizontalCategories,
@@ -83,15 +85,18 @@ export function resolveBarOptions(
       splitLine: { show: false },
       splitArea: { show: false },
     };
+    applyAxisScaleOptions(categoryAxis, yAxis);
     applyAxisLabel(
       categoryAxis,
-      getYAxisOptions(options),
+      yAxis,
       false,
       horizontalCategories,
       'yaxis_horizontal',
     );
     eOption.yAxis = [categoryAxis];
-    eOption.xAxis = [{ type: 'value', splitArea: { show: false } }];
+    const valueAxis = { type: 'value', splitArea: { show: false } };
+    applyAxisScaleOptions(valueAxis, options.xAxis);
+    eOption.xAxis = [valueAxis];
   } else {
     const xAxis = buildXAxis(data, options, isTime);
     if (isSpark) xAxis[0].show = false;
@@ -240,6 +245,7 @@ function resolveBarRaceOptions(
     // last *visible* index, so topN=10 → max=9. Omit when unset to show all.
     ...(race.topN !== undefined ? { max: race.topN - 1 } : {}),
   };
+  applyAxisScaleOptions(yAxisLiteral, yAxis);
   // Wire `options.yAxis.formatLabel` with full rich-text support (categories
   // are stable across frames so the per-segment style map can be pre-
   // compiled and registered on `axisLabel.rich`). Common use case: prefix
@@ -252,18 +258,21 @@ function resolveBarRaceOptions(
     'yaxis_race',
   );
 
+  const xAxis = {
+    type: 'value',
+    max: 'dataMax',
+    splitLine: { show: false },
+    splitArea: { show: false },
+    ...(xAxisShow !== undefined ? { show: xAxisShow } : {}),
+  };
+  applyAxisScaleOptions(xAxis, options.xAxis);
+
   const eOption: Record<string, unknown> = {
     title: buildTitle(options),
     legend: enableColorByCategory ? { show: false } : buildLegend([seriesName], options),
     grid,
     tooltip: buildTooltip(options, 'axis', 'shadow', false, ctx),
-    xAxis: {
-      type: 'value',
-      max: 'dataMax',
-      splitLine: { show: false },
-      splitArea: { show: false },
-      ...(xAxisShow !== undefined ? { show: xAxisShow } : {}),
-    },
+    xAxis,
     yAxis: yAxisLiteral,
     series: [raceSeries],
     animationDuration: initialDuration ?? 0,

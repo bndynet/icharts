@@ -244,10 +244,19 @@ export interface AxisOptions {
    * - `0`: force every tick label to render (dense category axes).
    * - `number`: show one label every `N + 1` ticks (ECharts semantics).
    *
-   * Category-axis only, like ECharts' own `interval`. Purely structural —
-   * composes with `formatLabel` / `dateFormat` / `rotate`.
+   * Category-axis only. Composes with `formatLabel` and `rotate`.
    */
   labelInterval?: number | 'auto';
+  /** Approximate number of divisions on value and time axes. Use a positive integer. */
+  splitNumber?: number;
+  /** Minimum automatic tick spacing on value and time axes, in milliseconds for time axes. */
+  minInterval?: number;
+  /** Fixed tick spacing on value axes. Takes precedence over automatic tick settings. */
+  interval?: number;
+  /** Reverse the axis direction. Omit to use the chart variant's default. */
+  inverse?: boolean;
+  /** Show grid lines at axis divisions. Omit to use the chart variant's default. */
+  splitLine?: boolean;
   /**
    * Customize the text rendered for each axis tick label.
    *

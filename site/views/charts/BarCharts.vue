@@ -14,7 +14,7 @@
       </template>
     </DemoCard>
 
-    <DemoCard ref="dualAxisBarCard" title="Dual Y-Axis Bar" tag="yAxisIndex: 1">
+    <DemoCard ref="dualAxisBarCard" title="Dual Y-Axis Bar" tag="yAxis.interval">
       <template #code>
         <pre v-pre class="code-block">createChart(el, 'bar', {
   categories: ['Q1', 'Q2', 'Q3', 'Q4'],
@@ -23,7 +23,10 @@
     { name: 'Orders', data: [12, 18, 15, 21] },
   ],
 }, {
-  yAxis: { formatLabel: (value) => `$${value}` },
+  yAxis: [
+    { min: 0, max: 2000, interval: 500, splitLine: true, formatLabel: (value) => `$${value}` },
+    { minInterval: 1, splitNumber: 3, splitLine: false },
+  ],
   series: { Orders: { yAxisIndex: 1 } },
 });</pre>
       </template>
@@ -144,7 +147,10 @@ onMounted(() => {
       ],
     },
     {
-      yAxis: { formatLabel: (value) => `$${value}` },
+      yAxis: [
+        { min: 0, max: 2000, interval: 500, splitLine: true, formatLabel: (value) => `$${value}` },
+        { minInterval: 1, splitNumber: 3, splitLine: false },
+      ],
       series: { Orders: { yAxisIndex: 1 } },
     },
   );

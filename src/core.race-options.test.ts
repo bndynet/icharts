@@ -20,6 +20,31 @@ const data = {
 };
 
 describe('race option updates', () => {
+  it('restores automatic axis alignment and themed grid lines after clearing tick settings', () => {
+    const chart = createChart({} as HTMLElement, 'line', data, {
+      variant: 'race', animation: false, theme: 'dark',
+      series: { Count: { yAxisIndex: 1 } },
+      xAxis: { splitLine: true },
+      yAxis: [{}, { interval: 2, inverse: true, splitLine: false }],
+    });
+    try {
+      const ec = chart.getEChartsInstance();
+      const setOption = vi.spyOn(ec, 'setOption');
+      const gridColor = getThemeColors('dark').gridLine;
+      expect(ec.getOption().xAxis).toMatchObject([{ splitLine: { show: true, lineStyle: { color: gridColor } } }]);
+      expect(ec.getOption().yAxis).toMatchObject([{}, { interval: 2, inverse: true, splitLine: { show: false } }]);
+
+      chart.updateOptions({ xAxis: {}, yAxis: [{}, {}] });
+      expect(ec.getOption().xAxis).toMatchObject([{ splitLine: { show: false } }]);
+      expect(ec.getOption().yAxis).toMatchObject([{}, { alignTicks: true, inverse: false, splitLine: { show: true } }]);
+      expect((ec.getOption().yAxis as object[])[1]).not.toHaveProperty('interval');
+      expect(ec.getOption().series).toMatchObject([{ yAxisIndex: 1 }]);
+      expect(setOption.mock.lastCall?.[1]).toEqual({ notMerge: false, replaceMerge: ['yAxis'] });
+    } finally {
+      chart.dispose();
+    }
+  });
+
   it('resets omitted line options during merged options and data updates', () => {
     const series = { Count: { connectNulls: true, step: 'middle' as const, sampling: 'lttb' as const, smooth: 0.6 } };
     const chart = createChart({} as HTMLElement, 'line', data, { variant: 'race', series });

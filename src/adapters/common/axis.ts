@@ -38,6 +38,7 @@ export function buildXAxis(
 
   if (isAxisBound(userAxis.min)) axis.min = isTime ? normalizeTimeValue(userAxis.min) : userAxis.min;
   if (isAxisBound(userAxis.max)) axis.max = isTime ? normalizeTimeValue(userAxis.max) : userAxis.max;
+  applyAxisScaleOptions(axis, userAxis);
 
   if (userAxis.name) {
     axis.name = userAxis.name;
@@ -97,6 +98,7 @@ export function buildYAxis(
     if (userAxis.show !== undefined) axis.show = userAxis.show;
     if (userAxis.name) axis.name = userAxis.name;
     applyYAxisRange(axis, axisType, userAxis);
+    applyAxisScaleOptions(axis, userAxis);
     applyAxisLabel(axis, userAxis, axisType === 'time', categories, 'yaxis');
 
     axes.push(axis);
@@ -109,9 +111,32 @@ export function buildYAxis(
 export function buildSparkYAxis(options: XYChartOptions, count: number): Record<string, unknown>[] {
   return Array.from({ length: count }, (_, index) => {
     const axis: Record<string, unknown> = { type: 'value', show: false };
-    applyYAxisRange(axis, 'value', getYAxisOptions(options, index));
+    const userAxis = getYAxisOptions(options, index);
+    applyYAxisRange(axis, 'value', userAxis);
+    applyAxisScaleOptions(axis, userAxis);
     return axis;
   });
+}
+
+/** Apply tick and display options using the axis type resolved by the adapter. */
+export function applyAxisScaleOptions(axis: Record<string, unknown>, options?: AxisOptions): void {
+  const { inverse, splitLine, splitNumber, minInterval, interval } = options ?? {};
+  if (typeof inverse === 'boolean') axis.inverse = inverse;
+  if (typeof splitLine === 'boolean') {
+    const existing = isOptionObject(axis.splitLine) ? axis.splitLine : {};
+    axis.splitLine = { ...existing, show: splitLine };
+  }
+
+  if (axis.type !== 'value' && axis.type !== 'time') return;
+  if (typeof splitNumber === 'number' && Number.isInteger(splitNumber) && splitNumber > 0) {
+    axis.splitNumber = splitNumber;
+  }
+  if (typeof minInterval === 'number' && Number.isFinite(minInterval) && minInterval >= 0) {
+    axis.minInterval = minInterval;
+  }
+  if (axis.type === 'value' && typeof interval === 'number' && Number.isFinite(interval) && interval > 0) {
+    axis.interval = interval;
+  }
 }
 
 function applyYAxisRange(axis: Record<string, unknown>, axisType: AxisType, options: AxisOptions): void {
@@ -166,7 +191,9 @@ export function mergeXYOptionOverrides(
       return axis;
     }
 
-    if (axis.alignTicks !== undefined || axis.interval != null) return axis;
+    // Alignment would bypass an explicit automatic tick count or minimum spacing.
+    if (axis.alignTicks !== undefined || axis.interval != null ||
+        axis.splitNumber != null || axis.minInterval != null) return axis;
     return { ...axis, alignTicks: true };
   });
   return merged;

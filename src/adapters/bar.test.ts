@@ -18,6 +18,26 @@ const singleSeriesData: XYData = {
 };
 
 describe('bar adapter', () => {
+  it.each(['horizontal', 'race'] as const)('reverses %s bars without moving values between categories', (variant) => {
+    const { option: defaults } = resolveBarOptions(singleSeriesData, { variant });
+    const inverse = variant === 'horizontal';
+    const { option } = resolveBarOptions(singleSeriesData, {
+      variant,
+      xAxis: { interval: 100, splitLine: true },
+      yAxis: [{ inverse, splitLine: true }],
+    });
+    const categories = variant === 'horizontal'
+      ? [...singleSeriesData.categories].reverse()
+      : singleSeriesData.categories;
+    const defaultY = { data: categories, splitLine: { show: false } };
+    const yAxis = { data: categories, inverse, splitLine: { show: true } };
+    const xAxis = { interval: 100, splitLine: { show: true } };
+    expect(defaults.yAxis).toMatchObject(variant === 'horizontal' ? [defaultY] : defaultY);
+    expect(option.yAxis).toMatchObject(variant === 'horizontal' ? [yAxis] : yAxis);
+    expect(option.xAxis).toMatchObject(variant === 'horizontal' ? [xAxis] : xAxis);
+    expect(option.series).toEqual(defaults.series);
+  });
+
   describe('default variant', () => {
     it('shows the grid by default', () => {
       const { option } = resolveBarOptions(singleSeriesData, {});
