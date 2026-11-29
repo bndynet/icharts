@@ -25,7 +25,10 @@
 }, {
   yAxis: [
     { min: 0, max: 2000, interval: 500, splitLine: true, formatLabel: (value) => `$${value}` },
-    { minInterval: 1, splitNumber: 3, splitLine: false },
+    {
+      minInterval: 1, splitNumber: 3,
+      axisLine: false, axisTick: false, axisLabel: true, splitLine: false,
+    },
   ],
   series: { Orders: { yAxisIndex: 1 } },
 });</pre>
@@ -46,6 +49,8 @@
         <pre v-pre class="code-block">createChart(el, 'bar', data, {
   variant: 'horizontal',
   title: 'Browser Share',
+  xAxis: { show: false },
+  series: { 'Share %': { showLabel: true } },
 });</pre>
       </template>
     </DemoCard>
@@ -149,13 +154,21 @@ onMounted(() => {
     {
       yAxis: [
         { min: 0, max: 2000, interval: 500, splitLine: true, formatLabel: (value) => `$${value}` },
-        { minInterval: 1, splitNumber: 3, splitLine: false },
+        {
+          minInterval: 1, splitNumber: 3,
+          axisLine: false, axisTick: false, axisLabel: true, splitLine: false,
+        },
       ],
       series: { Orders: { yAxisIndex: 1 } },
     },
   );
   createChart(stackedBarCard.value!.chartEl!, 'bar', barData, { stacked: true, title: 'Stacked Revenue' });
-  createChart(hbarCard.value!.chartEl!, 'bar', hbarData, { variant: 'horizontal', title: 'Browser Share' });
+  createChart(hbarCard.value!.chartEl!, 'bar', hbarData, {
+    variant: 'horizontal',
+    title: 'Browser Share',
+    xAxis: { show: false },
+    series: { 'Share %': { showLabel: true } },
+  });
   createChart(
     colorByCategoryCard.value!.chartEl!,
     'bar',

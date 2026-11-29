@@ -45,6 +45,31 @@ describe('race option updates', () => {
     }
   });
 
+  it('restores bar race axis visibility and theme styling after clearing display switches', () => {
+    const chart = createChart({} as HTMLElement, 'bar', data, {
+      variant: 'race', animation: false, theme: 'dark',
+      yAxis: { axisLine: true, axisTick: true, axisLabel: false },
+    });
+    try {
+      const ec = chart.getEChartsInstance();
+      const { axisLine, textSecondary } = getThemeColors('dark');
+      expect(ec.getOption().yAxis).toMatchObject([{
+        axisLine: { show: true, lineStyle: { color: axisLine } },
+        axisTick: { show: true, lineStyle: { color: axisLine } },
+        axisLabel: { show: false },
+      }]);
+
+      chart.updateOptions({ yAxis: {} });
+      expect(ec.getOption().yAxis).toMatchObject([{
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { show: true, color: textSecondary },
+      }]);
+    } finally {
+      chart.dispose();
+    }
+  });
+
   it('resets omitted line options during merged options and data updates', () => {
     const series = { Count: { connectNulls: true, step: 'middle' as const, sampling: 'lttb' as const, smooth: 0.6 } };
     const chart = createChart({} as HTMLElement, 'line', data, { variant: 'race', series });

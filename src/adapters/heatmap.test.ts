@@ -77,15 +77,17 @@ describe('heatmap adapter', () => {
     expect(data[5]).toEqual([2, 1, 9]);
   });
 
-  it('lets category axes reverse direction and show grid lines without changing cell coordinates', () => {
+  it('supports shared axis display and direction options without changing cell coordinates', () => {
     const option = resolveHeatmapOptions(sample, {
-      xAxis: { inverse: true, splitLine: true },
-      yAxis: { inverse: false, splitLine: true, splitNumber: 2 },
+      xAxis: { axisLine: false, axisTick: false, inverse: true, splitLine: true },
+      yAxis: { show: false, axisLabel: true, inverse: false, splitLine: true, splitNumber: 2 },
     });
     expect(option.xAxis).toMatchObject({
+      axisLine: { show: false }, axisTick: { show: false },
       inverse: true, splitLine: { show: true }, data: sample.xCategories,
     });
     expect(option.yAxis).toMatchObject({
+      show: false, axisLabel: { show: true },
       inverse: false, splitLine: { show: true }, data: sample.yCategories,
     });
     expect(option.yAxis).not.toHaveProperty('splitNumber');

@@ -25,10 +25,6 @@ export function buildXAxis(
     splitLine: { show: false },
     splitArea: { show: false },
   };
-  if (userAxis.show !== undefined) {
-    axis.show = userAxis.show;
-  }
-
   if (isCategory) {
     axis.data = data.categories;
   }
@@ -38,7 +34,7 @@ export function buildXAxis(
 
   if (isAxisBound(userAxis.min)) axis.min = isTime ? normalizeTimeValue(userAxis.min) : userAxis.min;
   if (isAxisBound(userAxis.max)) axis.max = isTime ? normalizeTimeValue(userAxis.max) : userAxis.max;
-  applyAxisScaleOptions(axis, userAxis);
+  applyAxisOptions(axis, userAxis);
 
   if (userAxis.name) {
     axis.name = userAxis.name;
@@ -95,10 +91,9 @@ export function buildYAxis(
       nameGap: 60,
     };
     if (categories !== undefined) axis.data = categories;
-    if (userAxis.show !== undefined) axis.show = userAxis.show;
     if (userAxis.name) axis.name = userAxis.name;
     applyYAxisRange(axis, axisType, userAxis);
-    applyAxisScaleOptions(axis, userAxis);
+    applyAxisOptions(axis, userAxis);
     applyAxisLabel(axis, userAxis, axisType === 'time', categories, 'yaxis');
 
     axes.push(axis);
@@ -110,21 +105,28 @@ export function buildYAxis(
 /** Sparklines honor each value range and keep their axes hidden. */
 export function buildSparkYAxis(options: XYChartOptions, count: number): Record<string, unknown>[] {
   return Array.from({ length: count }, (_, index) => {
-    const axis: Record<string, unknown> = { type: 'value', show: false };
+    const axis: Record<string, unknown> = { type: 'value' };
     const userAxis = getYAxisOptions(options, index);
     applyYAxisRange(axis, 'value', userAxis);
-    applyAxisScaleOptions(axis, userAxis);
+    applyAxisOptions(axis, userAxis);
+    axis.show = false;
     return axis;
   });
 }
 
-/** Apply tick and display options using the axis type resolved by the adapter. */
-export function applyAxisScaleOptions(axis: Record<string, unknown>, options?: AxisOptions): void {
-  const { inverse, splitLine, splitNumber, minInterval, interval } = options ?? {};
+/** Apply shared visibility and scale options to the axis resolved by the adapter. */
+export function applyAxisOptions(axis: Record<string, unknown>, options?: AxisOptions): void {
+  const userAxis = options ?? {};
+  const { show, inverse, splitNumber, minInterval, interval } = userAxis;
+  if (typeof show === 'boolean') axis.show = show;
   if (typeof inverse === 'boolean') axis.inverse = inverse;
-  if (typeof splitLine === 'boolean') {
-    const existing = isOptionObject(axis.splitLine) ? axis.splitLine : {};
-    axis.splitLine = { ...existing, show: splitLine };
+
+  for (const element of ['axisLine', 'axisTick', 'axisLabel', 'splitLine'] as const) {
+    const elementShow = userAxis[element];
+    if (typeof elementShow === 'boolean') {
+      const existing = isOptionObject(axis[element]) ? axis[element] : {};
+      axis[element] = { ...existing, show: elementShow };
+    }
   }
 
   if (axis.type !== 'value' && axis.type !== 'time') return;

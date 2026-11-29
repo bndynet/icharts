@@ -6,7 +6,7 @@ import { getAnimationDuration } from './common/animation.js';
 import { normalizeTimeValue } from './common/date-utils.js';
 import {
   applyAxisLabel,
-  applyAxisScaleOptions,
+  applyAxisOptions,
   buildTitle,
   buildLegend,
   buildGrid,
@@ -85,7 +85,7 @@ export function resolveBarOptions(
       splitLine: { show: false },
       splitArea: { show: false },
     };
-    applyAxisScaleOptions(categoryAxis, yAxis);
+    applyAxisOptions(categoryAxis, yAxis);
     applyAxisLabel(
       categoryAxis,
       yAxis,
@@ -95,7 +95,7 @@ export function resolveBarOptions(
     );
     eOption.yAxis = [categoryAxis];
     const valueAxis = { type: 'value', splitArea: { show: false } };
-    applyAxisScaleOptions(valueAxis, options.xAxis);
+    applyAxisOptions(valueAxis, options.xAxis);
     eOption.xAxis = [valueAxis];
   } else {
     const xAxis = buildXAxis(data, options, isTime);
@@ -165,7 +165,6 @@ function resolveBarRaceOptions(
     getAnimationDuration(options.animationDurationUpdate);
   const frameDuration = resolveRaceFrameDuration(configuredFrameDuration, ctx);
   const showValueLabel = race.showValueLabel ?? true;
-  const xAxisShow = options.xAxis?.show;
   const yAxis = getYAxisOptions(options);
   const firstSeries = data.series[0] ?? { name: '', data: [] };
   const seriesName = firstSeries.name;
@@ -240,12 +239,11 @@ function resolveBarRaceOptions(
     // ECharts uses this axis model for the bars' rank movement.
     animationDuration: options.echarts?.animationDuration ?? initialDuration ?? 300,
     animationDurationUpdate: options.echarts?.animationDurationUpdate ?? configuredFrameDuration ?? 300,
-    ...(yAxis.show !== undefined ? { show: yAxis.show } : {}),
     // `max` controls how many bars fit in the viewport. ECharts wants the
     // last *visible* index, so topN=10 → max=9. Omit when unset to show all.
     ...(race.topN !== undefined ? { max: race.topN - 1 } : {}),
   };
-  applyAxisScaleOptions(yAxisLiteral, yAxis);
+  applyAxisOptions(yAxisLiteral, yAxis);
   // Wire `options.yAxis.formatLabel` with full rich-text support (categories
   // are stable across frames so the per-segment style map can be pre-
   // compiled and registered on `axisLabel.rich`). Common use case: prefix
@@ -263,9 +261,8 @@ function resolveBarRaceOptions(
     max: 'dataMax',
     splitLine: { show: false },
     splitArea: { show: false },
-    ...(xAxisShow !== undefined ? { show: xAxisShow } : {}),
   };
-  applyAxisScaleOptions(xAxis, options.xAxis);
+  applyAxisOptions(xAxis, options.xAxis);
 
   const eOption: Record<string, unknown> = {
     title: buildTitle(options),

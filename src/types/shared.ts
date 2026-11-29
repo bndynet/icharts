@@ -220,9 +220,16 @@ export interface AxisOptions {
    */
   includeZero?: boolean;
   /**
-   * Whether to render this axis. Default: true.
+   * Show the axis, including its name and grid lines. False hides all axis
+   * elements. Omit to use the chart variant's default.
    */
   show?: boolean;
+  /** Show the axis baseline. Omit to use the chart and theme default. */
+  axisLine?: boolean;
+  /** Show major tick marks. Omit to use the chart and theme default. */
+  axisTick?: boolean;
+  /** Show tick labels. Omit to use the chart and theme default. */
+  axisLabel?: boolean;
   name?: string;
   /** Text appended to value-axis tick labels after formatting. Include any leading space. */
   unit?: string;

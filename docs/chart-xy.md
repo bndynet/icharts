@@ -118,17 +118,30 @@ use one category Y axis and read the first item when given an array.
 | `interval` | Value | Fixed tick spacing in axis units. Takes precedence over the automatic spacing options. |
 | `labelInterval` | Category | Label frequency. `0` shows every label, `1` shows every other label, and `'auto'` adjusts for available space. |
 | `inverse` | All | Reverse the axis direction with `true`. |
+| `show` | All | Show or hide the entire axis, including its name and grid lines. |
+| `axisLine` | All | Show or hide the axis baseline. |
+| `axisTick` | All | Show or hide the major tick marks along the axis. |
+| `axisLabel` | All | Show or hide the tick labels, such as numbers, dates, or category names. |
 | `splitLine` | All | Show or hide grid lines from this axis. X draws vertical lines and Y draws horizontal lines. The line color follows the theme. |
 
+`show: false` hides every axis element even if an individual switch is
+`true`. Series still use the axis scale. With the axis visible, each switch
+works independently and omitted switches use the chart and theme defaults.
+For example, the category axis in a bar race shows labels by default while
+its baseline and tick marks are hidden.
+
 For dual Y axes, enable grid lines on one side when the axes use independent
-tick spacing. For example, use a fixed revenue interval on the left and
-automatic integer ticks on the right.
+tick spacing. This example uses fixed revenue ticks and grid lines on the
+left, and shows just the order counts on the right.
 
 ```ts
 createChart(el, 'bar', data, {
   yAxis: [
     { min: 0, max: 2000, interval: 500, splitLine: true },
-    { minInterval: 1, splitNumber: 3, splitLine: false },
+    {
+      minInterval: 1, splitNumber: 3,
+      axisLine: false, axisTick: false, axisLabel: true, splitLine: false,
+    },
   ],
   series: { Orders: { yAxisIndex: 1 } },
 });
@@ -136,8 +149,10 @@ createChart(el, 'bar', data, {
 
 Omit `inverse` and `splitLine` to use the chart variant's defaults. Ordinary
 vertical charts show Y grid lines by default. Horizontal bars keep the first
-category at the top and show value-axis grid lines. Bar race keeps its top
-rank at the top and hides grid lines by default. Sparkline axes stay hidden.
+category at the top and show value-axis grid lines. Set `xAxis: { show: false }`
+on a horizontal bar chart to hide its value axis while keeping the category
+axis visible. Bar race keeps its top rank at the top and hides grid lines by
+default. Sparkline axes stay hidden even when visibility switches are enabled.
 
 ### Thresholds and event markers
 
@@ -238,6 +253,10 @@ setting inherited from `'*'`.
   xAxis?: {
     type?: 'category' | 'time' | 'value';
     includeZero?: boolean;          // include 0 in automatic value-axis range
+    show?: boolean;                   // show the entire axis
+    axisLine?: boolean;               // show the axis baseline
+    axisTick?: boolean;               // show major tick marks
+    axisLabel?: boolean;              // show tick labels
     name?: string;
     unit?: string;                     // suffix for value-axis tick labels
     dateFormat?: string;              // e.g. 'MM/DD', 'YYYY-MM-DD'

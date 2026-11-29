@@ -16,7 +16,7 @@ import {
   resolveAppendToBody,
   resolveTooltipPosition,
   applyAxisLabel,
-  applyAxisScaleOptions,
+  applyAxisOptions,
   buildVisualMap,
 } from './common/index.js';
 
@@ -65,13 +65,12 @@ function buildCategoryAxis(
     splitLine: { show: false },
   };
   if (inverse) axis.inverse = true;
-  if (axisOptions?.show !== undefined) axis.show = axisOptions.show;
   if (axisOptions?.name) {
     axis.name = axisOptions.name;
     axis.nameLocation = 'center';
     axis.nameGap = nameGap;
   }
-  applyAxisScaleOptions(axis, axisOptions);
+  applyAxisOptions(axis, axisOptions);
   applyAxisLabel(axis, axisOptions ?? {}, false, categories, keyPrefix);
   return axis;
 }

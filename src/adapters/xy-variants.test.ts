@@ -133,12 +133,45 @@ describe('XY variant options in ECharts', () => {
     });
   });
 
-  it('hides the name and labels when the category bar X axis is disabled', () => {
-    withChart('bar', data, { xAxis: { name: 'Fiscal quarter', show: false } }, (chart) => {
+  it('hides all axis elements when show is false despite individually visible parts', () => {
+    withChart('bar', data, {
+      xAxis: {
+        name: 'Fiscal quarter', show: false,
+        axisLine: true, axisTick: true, axisLabel: true, splitLine: true,
+      },
+      yAxis: { show: false },
+      legend: { show: false },
+    }, (chart) => {
       const svg = chart.renderToSVGString();
       expect(svg).not.toContain('Fiscal quarter');
       expect(svg).not.toContain('Fiscal-Q1');
+      expect(chart.getZr().storage.getDisplayList().some(({ type }) => type === 'line')).toBe(false);
       expect(chart.getOption().xAxis).toMatchObject([{ type: 'category', show: false, name: 'Fiscal quarter' }]);
+      expect(getFirstPointGraphic(chart)).toBeDefined();
+    });
+  });
+
+  it.each([
+    { axisLine: true, axisTick: false, lineCount: 1 },
+    { axisLine: false, axisTick: true, lineCount: categories.length + 1 },
+  ])('controls the baseline ($axisLine) and tick marks ($axisTick) independently of labels', ({
+    axisLine, axisTick, lineCount,
+  }) => {
+    withChart('bar', data, {
+      xAxis: {
+        name: 'Fiscal quarter', axisLine, axisTick, axisLabel: false,
+        labelInterval: 0, rotate: 20, formatLabel: (value) => `Period ${value}`,
+      },
+      yAxis: { show: false },
+      legend: { show: false },
+    }, (chart) => {
+      const svg = chart.renderToSVGString();
+      expect(svg).toContain('Fiscal quarter');
+      expect(svg).not.toContain('Fiscal-Q1');
+      expect(chart.getZr().storage.getDisplayList().filter(({ type }) => type === 'line')).toHaveLength(lineCount);
+      expect(chart.getOption().xAxis).toMatchObject([{
+        axisLabel: { show: false, rotate: 20, interval: 0, formatter: expect.any(Function) },
+      }]);
     });
   });
 
@@ -230,8 +263,10 @@ describe('XY variant options in ECharts', () => {
   });
 
   it.each(['line', 'area', 'bar'] as const)('uses hidden axes and honors disabled tooltips for %s sparklines', (type) => {
+    const visible = { show: true, axisLine: true, axisTick: true, axisLabel: true, splitLine: true };
     withChart(type, data, {
-      variant: 'spark', series: dualAxisSeries, yAxis: [{}, { min: 0, max: 10 }], tooltip: { enabled: false },
+      variant: 'spark', series: dualAxisSeries, xAxis: visible,
+      yAxis: [{}, { ...visible, min: 0, max: 10 }], tooltip: { enabled: false },
     }, (chart) => {
       const option = chart.getOption();
       expect(option.xAxis).toMatchObject([{ show: false }]);
@@ -243,6 +278,23 @@ describe('XY variant options in ECharts', () => {
       expect(option.tooltip).toMatchObject([{ show: false }]);
       const pixel = chart.convertToPixel({ seriesIndex: 1 }, [0, 5]);
       expect(Array.isArray(pixel) && pixel.length === 2 && pixel.every(Number.isFinite)).toBe(true);
+    });
+  });
+
+  it('uses the shared show switch on both axes of a horizontal bar', () => {
+    withChart('bar', data, {
+      variant: 'horizontal', legend: { show: false },
+      xAxis: { show: false, axisLine: true, splitLine: true },
+      yAxis: [{ show: false, axisTick: true, axisLabel: true }],
+    }, (chart) => {
+      const svg = chart.renderToSVGString();
+      expect(svg).not.toContain('Fiscal-Q1');
+      expect(chart.getZr().storage.getDisplayList().some(({ type }) => type === 'line')).toBe(false);
+      expect(chart.getOption()).toMatchObject({
+        xAxis: [{ show: false, axisLine: { show: true } }],
+        yAxis: [{ show: false, axisTick: { show: true }, axisLabel: { show: true } }],
+      });
+      expect(getFirstPointGraphic(chart)).toBeDefined();
     });
   });
 
