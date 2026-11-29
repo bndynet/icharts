@@ -4,6 +4,7 @@ import type {
   AreaData,
   LineChartOptions,
   AreaChartOptions,
+  SeriesOptions,
   XYBandOptions,
 } from '../types.js';
 import type { CustomSeriesRenderItem } from 'echarts';
@@ -433,6 +434,10 @@ function buildBandSeries(
 // Internals
 // ---------------------------------------------------------------------------
 
+const LINE_SAMPLING_MODES = new Set<SeriesOptions['sampling']>([
+  'none', 'lttb', 'minmax', 'average', 'min', 'max', 'sum',
+]);
+
 function buildLineSeries(
   data: LineData,
   options: LineChartOptions | AreaChartOptions,
@@ -476,7 +481,13 @@ function buildLineSeries(
     if (so.yAxisIndex !== undefined) series.yAxisIndex = so.yAxisIndex;
 
     if (seriesType === 'line') {
-      if (so.smooth !== undefined) series.smooth = so.smooth;
+      const { step, sampling } = so;
+      const lineStep = step === 'start' || step === 'middle' || step === 'end' ? step : false;
+      // Explicit defaults clear stale values when a race series is merged.
+      series.connectNulls = so.connectNulls === true;
+      series.step = lineStep;
+      series.sampling = LINE_SAMPLING_MODES.has(sampling) ? sampling : 'none';
+      series.smooth = lineStep ? false : so.smooth ?? false;
       if (so.showPoints !== undefined) series.showSymbol = so.showPoints;
 
       applySeriesProgressiveOptions(series, so, getAutoSeriesProgressive(s.data.length, xAxisType));

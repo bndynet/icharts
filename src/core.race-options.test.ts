@@ -20,6 +20,31 @@ const data = {
 };
 
 describe('race option updates', () => {
+  it('resets omitted line options during merged options and data updates', () => {
+    const series = { Count: { connectNulls: true, step: 'middle' as const, sampling: 'lttb' as const, smooth: 0.6 } };
+    const chart = createChart({} as HTMLElement, 'line', data, { variant: 'race', series });
+    try {
+      const ec = chart.getEChartsInstance();
+      const setOption = vi.spyOn(ec, 'setOption');
+      expect(ec.getOption().series).toMatchObject([{ connectNulls: true, step: 'middle', sampling: 'lttb', smooth: false }]);
+
+      chart.updateOptions({ series: { Count: { smooth: 0.6 } } });
+      expect(ec.getOption().series).toMatchObject([{ connectNulls: false, step: false, sampling: 'none', smooth: 0.6 }]);
+      expect(setOption.mock.lastCall?.[1]).toBe(false);
+
+      chart.updateOptions({ series });
+      chart.appendData({ categories: [4], series: [{ name: 'Count', data: [10] }] }, {
+        options: { series: undefined },
+      });
+      expect(ec.getOption().series).toMatchObject([
+        { connectNulls: false, step: false, sampling: 'none', smooth: false, data: [7, 9, 8, 10] },
+      ]);
+      expect(setOption.mock.lastCall?.[1]).toBe(false);
+    } finally {
+      chart.dispose();
+    }
+  });
+
   it('themes fixed and statistical mark labels while preserving the line color and explicit label overrides', () => {
     const readings = [7, 9, 9];
     const chart = createChart({} as HTMLElement, 'line', {

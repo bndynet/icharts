@@ -1,6 +1,6 @@
 import { init, type EChartsType } from 'echarts';
 import { describe, expect, it } from 'vitest';
-import type { AreaChartOptions, BarChartOptions, LineChartOptions, XYData } from '../types.js';
+import type { AreaChartOptions, BarChartOptions, LineChartOptions, SeriesOptions, XYData } from '../types.js';
 import { resolveEChartsOption } from './index.js';
 
 const categories = ['Fiscal-Q1', 'Fiscal-Q2'];
@@ -39,6 +39,66 @@ function getFirstPointGraphic(chart: EChartsType): object | undefined {
 }
 
 describe('XY variant options in ECharts', () => {
+  it.each([
+    ['start', [[0, 2], [0, 8], [10, 8]]],
+    ['middle', [[0, 2], [5, 2], [5, 8], [10, 8]]],
+    ['end', [[0, 2], [10, 2], [10, 8]]],
+  ] as const)('draws the %s step at the correct value-axis position without smoothing', (step, coordinates) => {
+    const values: XYData = { categories: [0, 10], series: [{ name: 'Mode', data: [2, 8] }] };
+    withChart('line', values, {
+      xAxis: { type: 'value' },
+      series: { Mode: { step, smooth: true } },
+    }, (chart) => {
+      const line = chart.getZr().storage.getDisplayList().find(({ type }) => type === 'ec-polyline') as
+        | { shape: { points: ArrayLike<number>; smooth: number } }
+        | undefined;
+      expect(line?.shape.smooth).toBe(0);
+      const expected = coordinates.flatMap(([x, y]) => chart.convertToPixel({ seriesIndex: 0 }, [x, y]));
+      expect(Array.from(line!.shape.points, Math.round)).toEqual(expected.map(Math.round));
+    });
+  });
+
+  it('uses explicit sampling on dense lines while keeping the full option data', () => {
+    const categories = Array.from({ length: 4_000 }, (_, index) => index);
+    const dense: XYData = { categories, series: [{ name: 'Signal', data: categories.map(Math.sin) }] };
+    for (const sampling of ['none', 'lttb', 'minmax'] as const) {
+      withChart('line', dense, { xAxis: { type: 'value' }, series: { Signal: { sampling } } }, (chart) => {
+        const model = (chart as unknown as {
+          getModel(): { getSeriesByIndex(index: number): { getData(): { count(): number } } };
+        }).getModel();
+        const renderedCount = model.getSeriesByIndex(0).getData().count();
+        expect(chart.getOption().series).toMatchObject([{ data: expect.any(Array), sampling }]);
+        const [series] = chart.getOption().series as { data: unknown[] }[];
+        expect(series.data).toHaveLength(categories.length);
+        if (sampling === 'none') expect(renderedCount).toBe(categories.length);
+        else expect(renderedCount).toBeLessThan(categories.length);
+      });
+    }
+  });
+
+  it('passes line settings to area and mixed lines only', () => {
+    const settings = { connectNulls: true, step: 'end', sampling: 'minmax' } satisfies SeriesOptions;
+    const options: AreaChartOptions = { series: { '*': settings, Growth: { type: 'bar' } } };
+    const area = resolveEChartsOption('area', data, options).option.series as Record<string, unknown>[];
+    expect(area[0]).toMatchObject({ type: 'line', ...settings });
+    expect(area[1]).toMatchObject({ type: 'bar' });
+    expect(area[1]).not.toHaveProperty('connectNulls');
+    expect(area[1]).not.toHaveProperty('step');
+    expect(area[1]).not.toHaveProperty('sampling');
+
+    const bars = resolveEChartsOption('bar', data, options).option.series as Record<string, unknown>[];
+    expect(bars[0]).not.toHaveProperty('connectNulls');
+    expect(bars[0]).not.toHaveProperty('step');
+    expect(bars[0]).not.toHaveProperty('sampling');
+  });
+
+  it.each(['average', 'min', 'max', 'sum'] as const)('passes %s sampling to the line series', (sampling) => {
+    const options: LineChartOptions = { series: { Revenue: { sampling } } };
+    expect(resolveEChartsOption('line', data, options).option.series).toMatchObject([
+      { sampling }, { sampling: 'none' },
+    ]);
+  });
+
   it.each(['line', 'area'] as const)('draws a singleton %s time marker when requested', (type) => {
     const single: XYData = {
       categories: ['2026-11-21'],

@@ -316,6 +316,12 @@ export type SeriesMarkLine = 'average' | 'min' | 'max'
 export interface SeriesOptions {
   type?: 'line' | 'bar';
   smooth?: boolean | number;
+  /** Join the observed points on either side of a null. Defaults to false. */
+  connectNulls?: boolean;
+  /** Where a line changes value between points. A step takes precedence over `smooth`. */
+  step?: false | 'start' | 'middle' | 'end';
+  /** ECharts downsampling for dense line series. Defaults to 'none'. */
+  sampling?: 'none' | 'lttb' | 'minmax' | 'average' | 'min' | 'max' | 'sum';
   lineWidth?: number;
   lineStyle?: 'solid' | 'dashed' | 'dotted';
   showLabel?: boolean;

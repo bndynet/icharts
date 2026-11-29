@@ -38,6 +38,18 @@ describe('explicit missing XY observations', () => {
     });
   });
 
+  it.each(['line', 'area'] as const)('joins the %s gap while preserving the null observation', (type) => {
+    withChart(type, { series: { Revenue: { connectNulls: true } } }, (chart) => {
+      const [series] = chart.getOption().series as { data: [number, number | null][] }[];
+      expect(series.data.map(([, y]) => y)).toEqual([3, 4, null, 0, 7]);
+
+      const svg = chart.renderToSVGString();
+      const line = svg.match(new RegExp(`<path\\b[^>]*stroke="${color}"[^>]*>`))?.[0];
+      const path = line?.match(/\bd="([^"]+)"/)?.[1];
+      expect(path?.match(/M/g)).toHaveLength(1);
+    });
+  });
+
   it.each(['default', 'horizontal', 'race'] as const)('omits missing %s bars while keeping zero values', (variant) => {
     withChart('bar', { variant }, (chart) => {
       // The raw options retain null; ECharts' layout must also treat it as missing.

@@ -5,12 +5,21 @@
     <DemoCard
       ref="waveformCard"
       title="Numeric Waveform — 357k Samples / 3 Channels"
-      tag="3 lines + legend + X/Y zoom"
       :card-style="{ gridColumn: '1 / -1' }"
       :box-style="{ height: '420px' }"
     >
+      <template #tag>
+        <label class="sampling-control">
+          Sampling
+          <select v-model="waveformSampling">
+            <option value="none">Full data</option>
+            <option value="lttb">LTTB</option>
+            <option value="minmax">Min / max</option>
+          </select>
+        </label>
+      </template>
       <template #code>
-        <pre v-pre class="code-block">createChart(el, 'line', {
+        <pre v-pre class="code-block">const chart = createChart(el, 'line', {
   categories: timeArray,             // numeric seconds: x coordinates
   series: [
     { name: 'Vin', data: vinValues },
@@ -26,6 +35,7 @@
   },
   series: { '*': {
     lineWidth: 1.2,
+    sampling: 'none',
   }},
   dataZoom: true,
   toolbox: { feature: {
@@ -35,7 +45,9 @@
     },
     restore: { title: '还原' },
   }},
-});</pre>
+});
+
+chart.updateOptions({ series: { '*': { lineWidth: 1.2, sampling: 'minmax' } } });</pre>
       </template>
     </DemoCard>
 
@@ -73,6 +85,23 @@
     { name: 'Expenses', data: [620,732,701,734,1090,1130] },
   ],
 }, { title: 'Monthly Financials' });</pre>
+      </template>
+    </DemoCard>
+
+    <DemoCard ref="gapsCard" title="Missing Readings and Step Changes">
+      <template #code>
+        <pre v-pre class="code-block">createChart(el, 'line', {
+  categories: ['09:00', '09:05', '09:10', '09:15', '09:20', '09:25'],
+  series: [
+    { name: 'Connected readings', data: [2, 3, null, 5, 3, 2] },
+    { name: 'Recorded state', data: [7, 7, null, 6, 8, 8] },
+  ],
+}, {
+  series: {
+    'Connected readings': { connectNulls: true },
+    'Recorded state': { step: 'end' },
+  },
+});</pre>
       </template>
     </DemoCard>
 
@@ -156,8 +185,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import { createChart } from '@bndynet/icharts';
+import { ref, onMounted, watch } from 'vue';
+import { createChart, type SeriesOptions } from '@bndynet/icharts';
 import SectionDivider from '../../components/SectionDivider.vue';
 import DemoGrid from '../../components/DemoGrid.vue';
 import DemoCard from '../../components/DemoCard.vue';
@@ -167,7 +196,9 @@ type CardRef = InstanceType<typeof DemoCard>;
 
 const lineCard = ref<CardRef>();
 const waveformCard = ref<CardRef>();
+const waveformSampling = ref<NonNullable<SeriesOptions['sampling']>>('none');
 const bandCard = ref<CardRef>();
+const gapsCard = ref<CardRef>();
 const areaCard = ref<CardRef>();
 const stackedAreaCard = ref<CardRef>();
 const markCard = ref<CardRef>();
@@ -279,8 +310,8 @@ function buildBandData() {
 // and removes its global-registry entry. See `src/disconnect-sentinel.ts`.
 onMounted(() => {
   const waveformData = buildWaveformData();
-  createChart(waveformCard.value!.chartEl!, 'line', waveformData, {
-    title: 'Voltage Waveforms — 357,000 lossless samples',
+  const waveformChart = createChart(waveformCard.value!.chartEl!, 'line', waveformData, {
+    title: 'Voltage Waveforms',
     legend: { show: true, position: 'bottom' },
     xAxis: {
       type: 'value',
@@ -294,6 +325,7 @@ onMounted(() => {
     series: {
       '*': {
         lineWidth: 1.2,
+        sampling: waveformSampling.value,
       },
     },
     dataZoom: true,
@@ -321,6 +353,9 @@ onMounted(() => {
       },
     },
   });
+  watch(waveformSampling, (sampling) => {
+    waveformChart.updateOptions({ series: { '*': { lineWidth: 1.2, sampling } } });
+  });
   const bandData = buildBandData();
   createChart(bandCard.value!.chartEl!, 'line', bandData, {
     title: 'Vout and Vref — Filled Difference',
@@ -338,6 +373,18 @@ onMounted(() => {
     bands: [{ between: ['Vout', 'Vref'], opacity: 1 }],
   });
   createChart(lineCard.value!.chartEl!, 'line', xyData, { title: 'Monthly Financials' });
+  createChart(gapsCard.value!.chartEl!, 'line', {
+    categories: ['09:00', '09:05', '09:10', '09:15', '09:20', '09:25'],
+    series: [
+      { name: 'Connected readings', data: [2, 3, null, 5, 3, 2] },
+      { name: 'Recorded state', data: [7, 7, null, 6, 8, 8] },
+    ],
+  }, {
+    series: {
+      'Connected readings': { connectNulls: true },
+      'Recorded state': { step: 'end' },
+    },
+  });
   createChart(areaCard.value!.chartEl!, 'area', weekData, { title: 'Weekly Visits' });
   createChart(stackedAreaCard.value!.chartEl!, 'area', trafficData, {
     stacked: true,
@@ -377,3 +424,22 @@ onMounted(() => {
   });
 });
 </script>
+
+<style scoped>
+.sampling-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.sampling-control select {
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--el-border-color);
+  border-radius: var(--el-border-radius-base);
+  background: var(--el-bg-color);
+  color: var(--el-text-color-primary);
+  font: inherit;
+}
+</style>

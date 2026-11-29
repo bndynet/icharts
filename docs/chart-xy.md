@@ -154,6 +154,48 @@ chart.appendData(nextBatch, {
 });
 ```
 
+### Line gaps, steps, and sampling
+
+Set these options by series name or under `series['*']`. They apply to line
+series in line, area, and mixed charts.
+
+- `connectNulls: false` leaves a gap at a `null` observation. `true` joins
+  the valid points on either side and keeps the observation as `null`.
+- `step: false` uses the usual line. Between two samples, `'start'` changes
+  the value at the first sample, `'middle'` changes it halfway, and `'end'`
+  holds the first value until the next sample. Steps take precedence over
+  `smooth`.
+
+| `sampling` | Rendered result for dense series |
+| --- | --- |
+| `'none'` (default) | Draws all points. |
+| `'lttb'` | Selects original points to preserve the broad shape and turning points. |
+| `'minmax'` | Keeps each bucket's minimum and maximum points in their original order. |
+| `'average'` | Plots the average in each bucket. |
+| `'min'` | Plots the minimum in each bucket. |
+| `'max'` | Plots the maximum in each bucket. |
+| `'sum'` | Plots the total in each bucket. |
+
+Sampling is opt-in and ECharts activates it according to point density and
+plot size. The input data and `appendData()` retention still follow the usual
+data rules. Use `'none'` when every gap or state change needs to be visible.
+
+```ts
+const chart = createChart(el, 'line', data, {
+  series: {
+    CPU: { sampling: 'minmax' },
+    Mode: { step: 'end' },
+    Signal: { connectNulls: true },
+  },
+});
+
+// Replacing the series settings restores the defaults for the omitted fields.
+chart.updateOptions({ series: { CPU: {}, Mode: {}, Signal: {} } });
+```
+
+Use `false` or `'none'` on a named series to override the corresponding
+setting inherited from `'*'`.
+
 ## Options
 
 ### `XYChartOptions` (shared by line / bar / area, extends `ChartOptions`)
@@ -181,6 +223,9 @@ chart.appendData(nextBatch, {
   series?: Record<string, {
     type?: 'line' | 'bar';
     smooth?: boolean | number;        // true, false, or 0–1 curveness
+    connectNulls?: boolean;            // defaults to false
+    step?: false | 'start' | 'middle' | 'end';
+    sampling?: 'none' | 'lttb' | 'minmax' | 'average' | 'min' | 'max' | 'sum';
     lineWidth?: number;
     lineStyle?: 'solid' | 'dashed' | 'dotted';
     showLabel?: boolean;
@@ -243,8 +288,8 @@ Every automatic value can still be overridden explicitly with the inherited
 option, `showPoints`, `progressive`, or `progressiveThreshold`. `dataZoom` and
 `toolbox` remain opt-in because they change interaction and layout rather than
 just rendering cost. Progressive rendering is passed to ECharts as-is; its
-effectiveness depends on the ECharts series type and renderer. The library does
-not perform sampling or downsampling automatically.
+effectiveness depends on the ECharts series type and renderer. Enable
+[sampling](#line-gaps-steps-and-sampling) explicitly on dense line series.
 
 > **Axis tick rich-text** — `formatLabel` on X and Y axes accepts
 > the same `string | RichTextSpec` return as `legend.formatLabel`. Use
