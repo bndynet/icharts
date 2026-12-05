@@ -1253,6 +1253,18 @@ describe('buildSparkTooltip', () => {
 });
 
 describe('buildTooltip', () => {
+  it('keeps formatValue(value, name) independent of the native raw data index', () => {
+    const formatValue = vi.fn((value: number | string, name: string) => `${name}${value}`);
+    const tooltip = buildTooltip({ tooltip: { formatValue } });
+    const format = tooltip.valueFormatter as (value: number | string | null, rawDataIndex: number) => string;
+
+    expect(format(42, 7)).toBe('42');
+    expect(format('43', 12)).toBe('43');
+    expect(formatValue.mock.calls).toEqual([[42, ''], ['43', '']]);
+    expect(format(null, 13)).toBe('-');
+    expect(formatValue).toHaveBeenCalledTimes(2);
+  });
+
   // buildTooltip keeps `confine: true` (its tooltip stays inside the
   // chart canvas regardless of where the DOM is mounted). The new
   // `appendToBody` field is orthogonal and routed through the same

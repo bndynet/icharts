@@ -117,9 +117,10 @@ export function buildSparkYAxis(options: XYChartOptions, count: number): Record<
 /** Apply shared visibility and scale options to the axis resolved by the adapter. */
 export function applyAxisOptions(axis: Record<string, unknown>, options?: AxisOptions): void {
   const userAxis = options ?? {};
-  const { show, inverse, splitNumber, minInterval, interval } = userAxis;
+  const { show, inverse, containShape, splitNumber, minInterval, interval } = userAxis;
   if (typeof show === 'boolean') axis.show = show;
   if (typeof inverse === 'boolean') axis.inverse = inverse;
+  if (typeof containShape === 'boolean') axis.containShape = containShape;
 
   for (const element of ['axisLine', 'axisTick', 'axisLabel', 'splitLine'] as const) {
     const elementShow = userAxis[element];

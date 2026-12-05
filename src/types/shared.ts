@@ -220,6 +220,12 @@ export interface AxisOptions {
    */
   includeZero?: boolean;
   /**
+   * Reserve room for edge shapes such as bars within the plot area.
+   * Omit to use ECharts 6.1's default. Set false to restore the ECharts 6.0
+   * edge-overflow layout. This controls shapes, not axis-label spacing.
+   */
+  containShape?: boolean;
+  /**
    * Show the axis, including its name and grid lines. False hides all axis
    * elements. Omit to use the chart variant's default.
    */

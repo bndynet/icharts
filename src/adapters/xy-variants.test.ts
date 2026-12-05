@@ -49,6 +49,85 @@ function getYTicks(chart: EChartsType, index: number): number[] {
 
 describe('XY variant options in ECharts', () => {
   it.each([
+    ['value', undefined], ['value', true], ['value', false],
+    ['time', undefined], ['time', true], ['time', false],
+  ] as const)('lays out %s-axis edge bars with containShape=%s', (type, containShape) => {
+    const values: XYData = {
+      categories: type === 'time'
+        ? ['2026-12-20T00:00:00Z', '2026-12-21T00:00:00Z', '2026-12-22T00:00:00Z']
+        : [0, 5, 10],
+      series: [{ name: 'Revenue', data: [5, 8, 13] }],
+    };
+    withChart('bar', values, {
+      xAxis: { type, min: 'dataMin', max: 'dataMax', containShape },
+      legend: { show: false },
+      grid: { left: 40, right: 40, top: 30, bottom: 30 },
+      // Fix the plot bounds independently of font measurements.
+      echarts: { grid: { containLabel: false } },
+    }, (chart) => {
+      const bar = getFirstPointGraphic(chart) as { shape: { x: number; width: number } };
+      expect(bar.shape.width).toBeGreaterThan(0);
+      const centers = [values.categories[0], values.categories[2]].map((value) =>
+        chart.convertToPixel({ xAxisIndex: 0 }, type === 'time' ? Date.parse(String(value)) : value) as number,
+      );
+      if (containShape === false) {
+        // The old layout puts edge-bar centers on the plot boundary;
+        // ECharts can still clip the graphic itself at that boundary.
+        expect(centers[0]).toBeCloseTo(40);
+        expect(centers[1]).toBeCloseTo(600);
+      } else {
+        expect(centers[0]).toBeGreaterThan(40);
+        expect(centers[1]).toBeLessThan(600);
+        expect(centers[0]).toBeCloseTo(bar.shape.x + bar.shape.width / 2);
+      }
+      expect(chart.renderToSVGString()).not.toMatch(/NaN|Infinity/);
+    });
+  });
+
+  it.each(['default', 'horizontal', 'spark', 'race'] as const)(
+    'forwards shape containment independently to both axes of %s bars',
+    (variant) => {
+      withChart('bar', data, {
+        variant,
+        xAxis: { containShape: false },
+        yAxis: { containShape: true },
+      }, (chart) => {
+        expect(chart.getOption().xAxis).toMatchObject([{ containShape: false }]);
+        expect(chart.getOption().yAxis).toMatchObject([{ containShape: true }]);
+      });
+    },
+  );
+
+  it('keeps native shape-containment overrides above typed axis settings', () => {
+    const options: BarChartOptions = {
+      xAxis: { containShape: false },
+      echarts: { xAxis: [{ type: 'category', data: categories, containShape: true }] },
+    };
+    const { option } = resolveEChartsOption('bar', data, options);
+    expect(option.xAxis).toMatchObject([{ containShape: true }]);
+  });
+
+  it.each(['line', 'area', 'bar'] as const)('preserves fixed dual-axis bounds and alignment when zooming %s', (type) => {
+    withChart(type, data, {
+      yAxis: [{ min: 0, max: 400 }, { min: 0, max: 20 }],
+      series: dualAxisSeries,
+      dataZoom: { type: 'inside', xAxisIndex: 0 },
+    }, (chart) => {
+      for (const end of [50, 100]) {
+        chart.dispatchAction({ type: 'dataZoom', dataZoomIndex: 0, start: 0, end });
+        const option = chart.getOption();
+        expect(option.dataZoom).toMatchObject([{ start: 0, end }]);
+        expect(option.yAxis).toMatchObject([{ min: 0, max: 400 }, { min: 0, max: 20 }]);
+        const primary = getYTicks(chart, 0).map((tick) => chart.convertToPixel({ yAxisIndex: 0 }, tick));
+        const secondary = getYTicks(chart, 1).map((tick) => chart.convertToPixel({ yAxisIndex: 1 }, tick));
+        expect(primary.length).toBeGreaterThan(2);
+        expect(secondary).toEqual(primary);
+        expect(chart.renderToSVGString()).not.toMatch(/NaN|Infinity/);
+      }
+    });
+  });
+
+  it.each([
     ['start', [[0, 2], [0, 8], [10, 8]]],
     ['middle', [[0, 2], [5, 2], [5, 8], [10, 8]]],
     ['end', [[0, 2], [10, 2], [10, 8]]],
